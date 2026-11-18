@@ -26,6 +26,12 @@ class ScrollBenchmark {
     @Test
     fun homeBaselineProfile() = home(CompilationMode.Partial(BaselineProfileMode.Require))
 
+    @Test
+    fun homeWarmNoProfile() = home(CompilationMode.None(), warm = true)
+
+    @Test
+    fun homeWarmBaselineProfile() = home(CompilationMode.Partial(BaselineProfileMode.Require), warm = true)
+
     private fun albumGrid(mode: CompilationMode) = rule.measureRepeated(
         packageName = PACKAGE,
         metrics = listOf(FrameMetric()),
@@ -45,7 +51,12 @@ class ScrollBenchmark {
         flingAlbumGrid()
     }
 
-    private fun home(mode: CompilationMode) = rule.measureRepeated(
+    /**
+     * Cold: the fling starts right after Home appears, so it includes the background refresh, an empty
+     * cover memory cache and the first-time GPU shader compiles (in the traces, the largest frames).
+     * Warm: the setup flings Home once first, so only the cost of scrolling itself is measured.
+     */
+    private fun home(mode: CompilationMode, warm: Boolean = false) = rule.measureRepeated(
         packageName = PACKAGE,
         metrics = listOf(FrameMetric()),
         compilationMode = mode,
@@ -58,6 +69,7 @@ class ScrollBenchmark {
             killProcess()
             startActivityAndWait()
             waitForHome()
+            if (warm) scrollHome()
         },
     ) {
         scrollHome()
