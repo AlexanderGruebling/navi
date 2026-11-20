@@ -112,6 +112,16 @@ Measured on a Nothing Phone 2a (Android 16), without → with the profile:
 | Home scroll, frame CPU time P99 | 17.9 ms | 8.6 ms |
 | Album grid scroll, frame CPU time P99 | 8.6 ms | 8.3 ms |
 
+On a low-end Samsung Galaxy A12 (Android 12), the profile matters much more:
+
+| | without | with |
+|---|---|---|
+| Startup until Home shows data (median) | 2011 ms | 1296 ms |
+| Home scroll, frame CPU time P99 | 140.6 ms | 40.8 ms |
+| Album grid scroll, frame CPU time P99 | 97.8 ms | 30.5 ms |
+
+Even with the profile, the slowest 10 % of frames on the A12 (24–30 ms) miss the 16.7 ms budget at 60 Hz.
+
 To run the benchmarks or regenerate the profile, connect a phone and **log in once by hand in the release
 build** (package `dev.gruebling.navi`). The benchmarks reuse that login: installs keep app data
 (`android.injected.androidTest.leaveApksInstalledAfterRun` in `gradle.properties`).
@@ -125,6 +135,17 @@ Results land in `benchmark/build/outputs/connected_android_test_additional_outpu
 traces). The scroll benchmarks use their own `FrameMetric` instead of `FrameTimingMetric`: on some devices the
 on-device trace processor can't name the RenderThread when the app started before the trace, and
 `FrameTimingMetric` then fails with "Observed no renderthread slices".
+
+Below Android 13 (API 33), Macrobenchmark can only reset the compile state by reinstalling the app, which deletes
+the login. On such phones, use the script instead. It sets the compile state with `cmd package compile` and runs
+the benchmarks once without and once with the profile:
+
+```sh
+benchmark/run-below-api33.sh install   # then log in by hand in Dotwave
+benchmark/run-below-api33.sh           # results in benchmark/build/outputs/below-api33/
+```
+
+The baseline profile itself can't be generated below API 33 without root.
 
 ## Development notes
 

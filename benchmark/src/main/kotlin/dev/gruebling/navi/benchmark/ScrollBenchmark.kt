@@ -1,6 +1,5 @@
 package dev.gruebling.navi.benchmark
 
-import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,22 +14,22 @@ class ScrollBenchmark {
     val rule = MacrobenchmarkRule()
 
     @Test
-    fun albumGridNoProfile() = albumGrid(CompilationMode.None())
+    fun albumGridNoProfile() = albumGrid(compilationMode(withProfile = false))
 
     @Test
-    fun albumGridBaselineProfile() = albumGrid(CompilationMode.Partial(BaselineProfileMode.Require))
+    fun albumGridBaselineProfile() = albumGrid(compilationMode(withProfile = true))
 
     @Test
-    fun homeNoProfile() = home(CompilationMode.None())
+    fun homeNoProfile() = home(compilationMode(withProfile = false))
 
     @Test
-    fun homeBaselineProfile() = home(CompilationMode.Partial(BaselineProfileMode.Require))
+    fun homeBaselineProfile() = home(compilationMode(withProfile = true))
 
     @Test
-    fun homeWarmNoProfile() = home(CompilationMode.None(), warm = true)
+    fun homeWarmNoProfile() = home(compilationMode(withProfile = false), warm = true)
 
     @Test
-    fun homeWarmBaselineProfile() = home(CompilationMode.Partial(BaselineProfileMode.Require), warm = true)
+    fun homeWarmBaselineProfile() = home(compilationMode(withProfile = true), warm = true)
 
     private fun albumGrid(mode: CompilationMode) = rule.measureRepeated(
         packageName = PACKAGE,

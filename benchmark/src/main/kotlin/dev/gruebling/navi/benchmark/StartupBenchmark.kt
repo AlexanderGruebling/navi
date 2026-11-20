@@ -1,6 +1,5 @@
 package dev.gruebling.navi.benchmark
 
-import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
@@ -20,10 +19,10 @@ class StartupBenchmark {
     val rule = MacrobenchmarkRule()
 
     @Test
-    fun startupNoProfile() = startup(CompilationMode.None())
+    fun startupNoProfile() = startup(compilationMode(withProfile = false))
 
     @Test
-    fun startupBaselineProfile() = startup(CompilationMode.Partial(BaselineProfileMode.Require))
+    fun startupBaselineProfile() = startup(compilationMode(withProfile = true))
 
     private fun startup(mode: CompilationMode) = rule.measureRepeated(
         packageName = PACKAGE,
