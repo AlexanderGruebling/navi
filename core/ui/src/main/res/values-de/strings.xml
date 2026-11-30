@@ -48,12 +48,12 @@
     <string name="release_type_ep">EP</string>
     <string name="release_type_single">Single</string>
     <!-- Get it (getit service) -->
-    <string name="getit_get">Holen</string>
+    <string name="getit_get">Hinzufügen</string>
     <string name="getit_open">Öffnen</string>
     <string name="getit_retry">Nochmal</string>
-    <string name="getit_status_queued">In der Warteschlange</string>
+    <string name="getit_status_queued">Wartet</string>
     <string name="getit_status_matching">Songs werden gesucht</string>
-    <string name="getit_status_downloading">Lädt %1$d von %2$d</string>
+    <string name="getit_status_downloading">Wird hinzugefügt · %1$d von %2$d</string>
     <string name="getit_status_finishing">Kommt in die Bibliothek</string>
     <string name="getit_status_done">In der Bibliothek</string>
     <plurals name="getit_status_partial">

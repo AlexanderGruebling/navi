@@ -34,7 +34,7 @@ network is slow, and streams in a sensible quality on mobile data.
   or 4 minutes of actual listening.
 - **Own playlists**: add songs from any song's menu (or start a new playlist there); rename, reorder, remove
   songs or delete a playlist you created. Imported and smart playlists stay read-only.
-- **Get it**: request albums, EPs and singles that aren't in the library. A Get button on new releases, a "Not in
+- **Music requests ("Get it")**: add albums, EPs and singles that aren't in the library. An Add button on new releases, a "Not in
   your library" section in Search (catalog search) and Library → Requests with each request's progress. The
   homelab `getit` service downloads them (Deezer tracklist and tags, audio from YouTube Music) into the library and
   sends a push when they're in; the button then turns into Open / Play. The service checks the normal Subsonic

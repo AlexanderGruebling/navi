@@ -277,12 +277,12 @@ private fun GetItBlock(state: ReleaseDetailUiState, onGet: () -> Unit) {
                 Text(stringResource(R.string.release_get_note), style = MaterialTheme.typography.bodySmall, color = NaviColors.TextSecondary)
             }
             request?.status == GetItStatus.Failed -> {
-                PillButton(stringResource(R.string.release_get_retry), selected = true, onClick = onGet, icon = UiR.drawable.ic_download)
+                PillButton(stringResource(R.string.release_get_retry), selected = true, onClick = onGet)
                 request.error?.let {
                     Text(stringResource(R.string.release_get_error, it), style = MaterialTheme.typography.bodySmall, color = NaviColors.TextSecondary)
                 }
             }
-            else -> PillButton(stringResource(R.string.release_get), selected = true, onClick = onGet, icon = UiR.drawable.ic_download)
+            else -> PillButton(stringResource(R.string.release_get), selected = true, onClick = onGet, icon = UiR.drawable.ic_add)
         }
         if (state.requestFailed) {
             Text(stringResource(R.string.release_get_unreachable), style = MaterialTheme.typography.bodySmall, color = NaviColors.Accent)

@@ -22,6 +22,6 @@
     <string name="library_download_playlist">Playlist</string>
     <string name="library_no_network">No network. Showing saved data; downloaded music plays as usual.</string>
     <string name="library_tab_requests">Requests</string>
-    <string name="library_requests_empty">No requests yet. Search for an album that isn\'t in your library, or open a new release, and tap Get.</string>
+    <string name="library_requests_empty">No requests yet. Search for an album that isn\'t in your library, or open a new release, and tap Add.</string>
     <string name="library_requests_by">by %1$s</string>
 </resources>

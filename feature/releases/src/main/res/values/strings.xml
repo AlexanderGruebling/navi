@@ -31,10 +31,10 @@
     <string name="release_open_album">Open album</string>
     <string name="release_tracklist">Tracklist</string>
     <string name="release_missing">This release is no longer in the feed.</string>
-    <string name="release_get">Get it</string>
+    <string name="release_get">Add to library</string>
     <string name="release_get_retry">Try again</string>
     <string name="release_get_sending">Sending the request…</string>
     <string name="release_get_note">You get a notification when it is in your library. You can leave this page.</string>
     <string name="release_get_error">Last try: %1$s</string>
-    <string name="release_get_unreachable">The Get it service didn\'t answer. Check the address in Settings.</string>
+    <string name="release_get_unreachable">The music request service didn\'t answer. Check the address in Settings.</string>
 </resources>

@@ -22,6 +22,6 @@
     <string name="library_download_playlist">Playlist</string>
     <string name="library_no_network">Kein Netz. Gespeicherte Daten werden angezeigt; heruntergeladene Musik spielt wie gewohnt.</string>
     <string name="library_tab_requests">Anfragen</string>
-    <string name="library_requests_empty">Noch keine Anfragen. Such ein Album, das nicht in deiner Bibliothek ist, oder öffne eine Neuerscheinung und tipp auf Holen.</string>
+    <string name="library_requests_empty">Noch keine Anfragen. Such ein Album, das nicht in deiner Bibliothek ist, oder öffne eine Neuerscheinung und tipp auf Hinzufügen.</string>
     <string name="library_requests_by">von %1$s</string>
 </resources>

@@ -78,7 +78,7 @@ fun GetItButton(
             }
         }
         status == GetItStatus.Failed -> SmallPill(stringResource(R.string.getit_retry), onClick = onRetry, modifier = modifier)
-        else -> SmallPill(stringResource(R.string.getit_get), onClick = onGet, modifier = modifier, icon = R.drawable.ic_download)
+        else -> SmallPill(stringResource(R.string.getit_get), onClick = onGet, modifier = modifier, icon = R.drawable.ic_add)
     }
 }
 
