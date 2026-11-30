@@ -62,6 +62,7 @@ import dev.gruebling.navi.core.navigation.PlaylistRoute
 import dev.gruebling.navi.core.navigation.SearchRoute
 import dev.gruebling.navi.core.navigation.SettingsRoute
 import dev.gruebling.navi.core.navigation.TopLevelDestination
+import dev.gruebling.navi.core.navigation.YouRoute
 import dev.gruebling.navi.core.playback.PlaybackController
 import dev.gruebling.navi.core.ui.theme.NaviColors
 import dev.gruebling.navi.core.ui.theme.NaviType
@@ -78,6 +79,7 @@ import dev.gruebling.navi.feature.releases.ReleaseDetailScreen
 import dev.gruebling.navi.feature.releases.ReleasesScreen
 import dev.gruebling.navi.feature.search.SearchScreen
 import dev.gruebling.navi.feature.settings.SettingsScreen
+import dev.gruebling.navi.feature.you.YouScreen
 import dev.gruebling.navi.core.download.Downloads
 import dev.gruebling.navi.core.playback.PlaybackMessage
 import dev.gruebling.navi.core.playback.PlaybackMessages
@@ -171,6 +173,12 @@ fun NaviApp(appState: NaviAppState = rememberNaviAppState()) {
                         onOpenArtist = { appState.navigate(ArtistRoute(it)) },
                     )
                 }
+                entry<YouRoute> {
+                    YouScreen(
+                        onOpenArtist = { appState.navigate(ArtistRoute(it)) },
+                        onOpenPlaylist = { appState.navigate(PlaylistRoute(it)) },
+                    )
+                }
                 entry<PlaylistRoute> { PlaylistScreen(it.playlistId, onBack = { appState.goBack() }) }
                 entry<AlbumRoute> { AlbumScreen(it.albumId, onBack = { appState.goBack() }) }
                 entry<ArtistRoute> {
@@ -252,12 +260,14 @@ private val TopLevelDestination.label: Int
         TopLevelDestination.Home -> R.string.nav_home
         TopLevelDestination.Search -> R.string.nav_search
         TopLevelDestination.Library -> R.string.nav_library
+        TopLevelDestination.You -> R.string.nav_you
     }
 
 private val TopLevelDestination.icon: Int
     get() = when (this) {
         TopLevelDestination.Home -> UiR.drawable.ic_home
         TopLevelDestination.Search -> UiR.drawable.ic_search
+        TopLevelDestination.You -> UiR.drawable.ic_you
         TopLevelDestination.Library -> UiR.drawable.ic_library
     }
 

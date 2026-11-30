@@ -46,6 +46,9 @@ class FakeSubsonicServer : AutoCloseable {
         )
     }
 
+    /** Root URL without the trailing slash, for non-Subsonic files served by the same fake. */
+    fun baseUrl(): String = server.url("/").toString().removeSuffix("/")
+
     override fun close() = server.close()
 
     companion object {

@@ -48,6 +48,7 @@ internal interface SettingsActions {
     fun setDownloadOverMobileData(allow: Boolean)
     fun setReleaseFeedUrl(url: String)
     fun setGetItUrl(url: String)
+    fun setStatsUrl(url: String)
     fun removeAllDownloads()
     fun setGroup(playlist: Playlist, group: PlaylistGroup?)
     fun setPinned(playlist: Playlist, pinned: Boolean)
@@ -66,6 +67,7 @@ private class ViewModelActions(private val vm: SettingsViewModel) : SettingsActi
     override fun setDownloadOverMobileData(allow: Boolean) = vm.setDownloadOverMobileData(allow)
     override fun setReleaseFeedUrl(url: String) = vm.setReleaseFeedUrl(url)
     override fun setGetItUrl(url: String) = vm.setGetItUrl(url)
+    override fun setStatsUrl(url: String) = vm.setStatsUrl(url)
     override fun removeAllDownloads() = vm.removeAllDownloads()
     override fun setGroup(playlist: Playlist, group: PlaylistGroup?) = vm.setGroup(playlist, group)
     override fun setPinned(playlist: Playlist, pinned: Boolean) = vm.setPinned(playlist, pinned)
@@ -84,6 +86,7 @@ private fun SettingsContent(state: SettingsUiState, versionName: String, onBack:
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
     var feedDialog by rememberSaveable { mutableStateOf(false) }
     var getItDialog by rememberSaveable { mutableStateOf(false) }
+    var statsDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
     val reorder = rememberPlaylistReorder(state.playlistGroups, listState, actions::reorder)
@@ -111,7 +114,12 @@ private fun SettingsContent(state: SettingsUiState, versionName: String, onBack:
                 onMobileData = actions::setDownloadOverMobileData,
                 onRemoveAll = { confirmRemoveDownloads = true },
             )
-            newReleasesSection(state, onEdit = { feedDialog = true }, onEditGetIt = { getItDialog = true })
+            newReleasesSection(
+                state,
+                onEdit = { feedDialog = true },
+                onEditGetIt = { getItDialog = true },
+                onEditStats = { statsDialog = true },
+            )
             playlistsSection(reorder, onOpen = { playlistDialog = it.id.value }, onMove = actions::move)
             aboutSection(versionName)
         }
@@ -186,6 +194,20 @@ private fun SettingsContent(state: SettingsUiState, versionName: String, onBack:
             title = R.string.settings_getit,
             hint = R.string.settings_getit_hint,
             emptyNote = R.string.settings_getit_empty,
+        )
+    }
+
+    if (statsDialog) {
+        ReleaseFeedDialog(
+            current = state.statsUrl,
+            onSave = {
+                actions.setStatsUrl(it)
+                statsDialog = false
+            },
+            onDismiss = { statsDialog = false },
+            title = R.string.settings_stats,
+            hint = R.string.settings_stats_hint,
+            emptyNote = R.string.settings_stats_empty,
         )
     }
 

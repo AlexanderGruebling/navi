@@ -56,6 +56,7 @@ dependencies {
     implementation(project(":feature:addtoplaylist"))
     implementation(project(":feature:releases"))
     implementation(project(":feature:widget"))
+    implementation(project(":feature:you"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

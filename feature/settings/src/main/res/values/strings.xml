@@ -57,5 +57,9 @@
     <string name="settings_getit">Music requests</string>
     <string name="settings_getit_hint">https://get.example.com</string>
     <string name="settings_getit_empty">Leave empty to turn music requests off.</string>
+    <string name="settings_stats">Listening stats</string>
+    <string name="settings_stats_hint">https://wrapped.example.com</string>
+    <string name="settings_stats_empty">Leave empty to hide the You tab\'s stats.</string>
+    <string name="settings_stats_note">Your plays per month and year in the You tab (homelab Wrapped, refreshed hourly). Uses your user name only.</string>
     <string name="settings_getit_note">Adds releases that aren\'t in your library yet (homelab getit service). Uses your server login.</string>
 </resources>

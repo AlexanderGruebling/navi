@@ -35,6 +35,8 @@ data class SubsonicResponse(
     val searchResult3: SearchResult3? = null,
     val starred2: Starred2? = null,
     val randomSongs: Songs? = null,
+    /** getSong. */
+    val song: Song? = null,
     val lyricsList: LyricsList? = null,
     val lyrics: PlainLyrics? = null,
 ) {

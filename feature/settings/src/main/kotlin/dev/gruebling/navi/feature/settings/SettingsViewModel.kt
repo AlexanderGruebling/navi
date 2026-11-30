@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gruebling.navi.core.data.repository.GetItRepository
+import dev.gruebling.navi.core.data.repository.ListeningStatsRepository
 import dev.gruebling.navi.core.data.repository.NewReleaseRepository
 import dev.gruebling.navi.core.data.repository.PlaylistRepository
 import dev.gruebling.navi.core.data.session.SessionManager
@@ -46,6 +47,8 @@ data class SettingsUiState(
     val releaseFeedUrl: String = "",
     /** Address of the getit service ("Get it"); blank = off. */
     val getItUrl: String = "",
+    /** Address of the listening-stats site ("You" tab); blank = off. */
+    val statsUrl: String = "",
 )
 
 /** Wrapper so the enum stays internal while the state class is public. */
@@ -61,15 +64,17 @@ class SettingsViewModel @Inject constructor(
     private val downloads: Downloads,
     private val newReleases: NewReleaseRepository,
     private val getIt: GetItRepository,
+    private val stats: ListeningStatsRepository,
 ) : ViewModel() {
     val state: StateFlow<SettingsUiState> = combine(
         session.state,
-        combine(streaming.settings, newReleases.feedUrl, getIt.serverUrl, ::Triple),
+        combine(streaming.settings, combine(newReleases.feedUrl, getIt.serverUrl, stats.siteUrl, ::Triple), ::Pair),
         streaming.replayGainMode,
         playlists.observePlaylists(),
         combine(downloads.quality, downloads.allowMobileData, downloads.totalBytes, ::Triple),
-    ) { s, (quality, feedUrl, getItUrl), replayGain, list, (downloadQuality, mobile, bytes) ->
+    ) { s, (quality, urls), replayGain, list, (downloadQuality, mobile, bytes) ->
         val loggedIn = s as? SessionState.LoggedIn
+        val (feedUrl, getItUrl, statsUrl) = urls
         SettingsUiState(
             serverUrl = loggedIn?.serverUrl,
             username = loggedIn?.username,
@@ -81,6 +86,7 @@ class SettingsViewModel @Inject constructor(
             downloadedBytes = bytes,
             releaseFeedUrl = feedUrl,
             getItUrl = getItUrl,
+            statsUrl = statsUrl,
             // Same order as on Home: group, pinned first, manual order.
             playlistGroups = list.groupBy { it.group }
                 .toSortedMap(compareBy { it.ordinal })
@@ -113,6 +119,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setGetItUrl(url: String) {
         viewModelScope.launch { getIt.setServerUrl(url) }
+    }
+
+    fun setStatsUrl(url: String) {
+        viewModelScope.launch { stats.setSiteUrl(url) }
     }
 
     fun setReplayGainMode(mode: ReplayGainMode) {

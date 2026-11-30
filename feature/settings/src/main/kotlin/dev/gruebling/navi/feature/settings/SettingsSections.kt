@@ -124,7 +124,12 @@ internal fun LazyListScope.playlistsSection(reorder: PlaylistReorder, onOpen: (P
     }
 }
 
-internal fun LazyListScope.newReleasesSection(state: SettingsUiState, onEdit: () -> Unit, onEditGetIt: () -> Unit) {
+internal fun LazyListScope.newReleasesSection(
+    state: SettingsUiState,
+    onEdit: () -> Unit,
+    onEditGetIt: () -> Unit,
+    onEditStats: () -> Unit,
+) {
     item(key = "releases-header") { Header(stringResource(R.string.settings_new_releases)) }
     item(key = "release-feed") {
         ChoiceItem(
@@ -142,6 +147,14 @@ internal fun LazyListScope.newReleasesSection(state: SettingsUiState, onEdit: ()
         )
     }
     item(key = "getit-note") { Note(stringResource(R.string.settings_getit_note)) }
+    item(key = "stats") {
+        ChoiceItem(
+            stringResource(R.string.settings_stats),
+            state.statsUrl.ifBlank { stringResource(R.string.settings_release_feed_off) },
+            onEditStats,
+        )
+    }
+    item(key = "stats-note") { Note(stringResource(R.string.settings_stats_note)) }
 }
 
 internal fun LazyListScope.aboutSection(versionName: String) {
