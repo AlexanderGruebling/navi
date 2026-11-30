@@ -42,6 +42,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gruebling.navi.core.model.StatsArtist
@@ -220,21 +226,21 @@ private fun Hero(period: StatsPeriod) {
     val numbers = NumberFormat.getIntegerInstance()
     Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 8.dp)) {
         Text(
-            numbers.format(period.minutes),
+            grouped(numbers.format(period.minutes)),
             style = NaviType.dotTitle.copy(fontSize = 64.sp, lineHeight = 66.sp),
             maxLines = 1,
         )
         MonoLabel(stringResource(R.string.you_minutes))
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Stat(numbers.format(period.plays), stringResource(R.string.you_plays), Modifier.weight(1f))
-            Stat(numbers.format(period.songs), stringResource(R.string.you_songs), Modifier.weight(1f))
-            Stat(numbers.format(period.activeDays), stringResource(R.string.you_days), Modifier.weight(1f))
+            Stat(grouped(numbers.format(period.plays)), stringResource(R.string.you_plays), Modifier.weight(1f))
+            Stat(grouped(numbers.format(period.songs)), stringResource(R.string.you_songs), Modifier.weight(1f))
+            Stat(grouped(numbers.format(period.activeDays)), stringResource(R.string.you_days), Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
+private fun Stat(value: AnnotatedString, label: String, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(MaterialTheme.shapes.medium)
@@ -244,6 +250,20 @@ private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
     ) {
         Text(value, style = NaviType.dotNumber.copy(fontSize = 26.sp, lineHeight = 28.sp), maxLines = 1)
         MonoLabel(label)
+    }
+}
+
+/**
+ * Some locales (de-AT, fr) group digits with a (narrow) no-break space, which Doto draws as a full-width gap
+ * ("1   689"). Shrink those separators to a thin gap; dot and comma separators stay as they are.
+ */
+private fun grouped(number: String): AnnotatedString = buildAnnotatedString {
+    for (c in number) {
+        if (c.isWhitespace() || c == '\u202F') {
+            withStyle(SpanStyle(fontSize = 0.3.em)) { append(' ') }
+        } else {
+            append(c)
+        }
     }
 }
 
@@ -279,9 +299,20 @@ private fun ListeningClock(hours: List<Int>, peak: Int?) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            for (label in listOf("00", "06", "12", "18")) {
-                MonoLabel(label, modifier = Modifier.weight(1f), color = NaviColors.TextTertiary)
+        // Each label centred under its hour's column (the canvas puts column h at (h + 0.5) / 24 of the width).
+        Layout(
+            content = {
+                for (h in LABELLED_HOURS) MonoLabel("%02d".format(h), color = NaviColors.TextTertiary)
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        ) { measurables, constraints ->
+            val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0)) }
+            val step = constraints.maxWidth / 24f
+            layout(constraints.maxWidth, placeables.maxOf { it.height }) {
+                placeables.forEachIndexed { i, p ->
+                    val x = (step * (LABELLED_HOURS[i] + 0.5f) - p.width / 2f).toInt()
+                    p.placeRelative(x.coerceIn(0, constraints.maxWidth - p.width), 0)
+                }
             }
         }
     }
@@ -392,5 +423,6 @@ private fun Note(text: String) {
 }
 
 private const val ROWS = 8
+private val LABELLED_HOURS = intArrayOf(0, 6, 12, 18)
 private const val TOP_SONGS = 10
 private const val TOP_ARTISTS = 5
