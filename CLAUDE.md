@@ -32,7 +32,7 @@ There is no lint, ktlint, detekt or spotless setup.
 
 **Convention plugins** (`build-logic/convention`) set up every module: `navi.android.library`, `navi.android.compose`, `navi.hilt`, `navi.android.feature` and `navi.jvm.library`. `navi.android.feature` already pulls in `core:model`, `core:navigation`, `core:ui`, lifecycle/ViewModel/Hilt-Compose, navigation3 runtime and immutable collections. A new feature module only adds what it needs beyond that, usually `core:data` and/or `core:playback`. Versions live in `gradle/libs.versions.toml`.
 
-**Navigation.** Navigation 3 uses `@Serializable` `NavKey` routes in `core/navigation/Routes.kt`. There are three top-level tabs (Home, Search, Library), and each keeps its own back stack (`NaviAppState`).
+**Navigation.** Navigation 3 uses `@Serializable` `NavKey` routes in `core/navigation/Routes.kt`. There are four top-level tabs (Home, Search, Library, You), and each keeps its own back stack (`NaviAppState`).
 
 **Data flow (cache first).**
 - `core:network`: Retrofit Subsonic API, token auth (`md5(password + salt)` with a fresh salt per request) and stream/cover URL building.

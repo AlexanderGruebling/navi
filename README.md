@@ -39,11 +39,15 @@ network is slow, and streams in a sensible quality on mobile data.
   homelab `getit` service downloads them (Deezer tracklist and tags, audio from YouTube Music) into the library and
   sends a push when they're in; the button then turns into Open / Play. The service checks the normal Subsonic
   token, so it needs no extra login. Address in Settings (blank = off).
+- **You tab**: your listening stats for this month, the last 30 days and this year: minutes, plays, songs, active
+  days, a dot-matrix listening clock, top songs (tap to play) and top artists. It links your automatic "On Repeat"
+  playlist and, once it exists, your Wrapped page. The homelab computes the stats hourly from Navidrome's play
+  history (`wrapped --app`); the app downloads `<address>/app/<user>.json`. Address in Settings (blank = off).
 - **Home screen widgets**: a 4×2 player, a 2×2 light player with the song's progress in dots, and a 4×2
   media card with the server, favorite heart, elapsed time and a waveform progress bar.
   Play also resumes the last queue when the app isn't running.
-- **Settings**: quality presets, volume levelling, downloads, per-playlist group override, pinning and ordering, release feed
-  and Get it addresses, logout.
+- **Settings**: quality presets, volume levelling, downloads, per-playlist group override, pinning and ordering, release feed,
+  Get it and listening-stats addresses, logout.
 
 UI strings are in English and German.
 

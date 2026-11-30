@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="you_title">You</string>
+    <string name="you_period_month">This month</string>
+    <string name="you_period_30d">30 days</string>
+    <string name="you_period_year">This year</string>
+    <string name="you_minutes">Minutes listened</string>
+    <string name="you_plays">Plays</string>
+    <string name="you_songs">Songs</string>
+    <string name="you_days">Days</string>
+    <string name="you_clock">Listening clock</string>
+    <string name="you_clock_peak">Peak %1$s</string>
+    <string name="you_clock_description">Plays per hour of the day, most around %1$s</string>
+    <string name="you_top_songs">Top songs</string>
+    <string name="you_top_artists">Top artists</string>
+    <string name="you_play_all">Play top songs</string>
+    <plurals name="you_plays_count">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <string name="you_artist_top_song">Most played: %1$s</string>
+    <string name="you_more">More</string>
+    <string name="you_on_repeat_note">Your top 30 of the last 30 days, updated every night</string>
+    <string name="you_wrapped">Your %1$s in music</string>
+    <string name="you_wrapped_note">Wrapped, the whole year as a story</string>
+    <string name="you_updated">Updated %1$s</string>
+    <string name="you_empty">Nothing played in this period yet.</string>
+    <string name="you_off">Listening stats are turned off. Set their address in Settings → Listening stats.</string>
+    <string name="you_failed">Your stats didn\'t load. Pull down to try again.</string>
+</resources>

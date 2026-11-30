@@ -13,6 +13,7 @@ import dev.gruebling.navi.core.navigation.HomeRoute
 import dev.gruebling.navi.core.navigation.LibraryRoute
 import dev.gruebling.navi.core.navigation.SearchRoute
 import dev.gruebling.navi.core.navigation.TopLevelDestination
+import dev.gruebling.navi.core.navigation.YouRoute
 
 /**
  * Navigation state: one back stack per tab, like Spotify. Switching tabs keeps each tab's history;
@@ -57,13 +58,15 @@ fun rememberNaviAppState(): NaviAppState {
     val home = rememberNavBackStack(HomeRoute)
     val search = rememberNavBackStack(SearchRoute)
     val library = rememberNavBackStack(LibraryRoute)
+    val you = rememberNavBackStack(YouRoute)
     var savedTab by rememberSaveable { mutableStateOf(TopLevelDestination.Home) }
-    val state = androidx.compose.runtime.remember(home, search, library) {
+    val state = androidx.compose.runtime.remember(home, search, library, you) {
         NaviAppState(
             stacks = mapOf(
                 TopLevelDestination.Home to home,
                 TopLevelDestination.Search to search,
                 TopLevelDestination.Library to library,
+                TopLevelDestination.You to you,
             ),
             initialTab = savedTab,
         )

@@ -76,6 +76,9 @@ interface SubsonicApi {
         @Query("includeNotPresent") includeNotPresent: Boolean = false,
     ): SubsonicEnvelope
 
+    @GET("rest/getSong")
+    suspend fun getSong(@Query("id") id: String): SubsonicEnvelope
+
     /** The artist's most popular songs that are in the library (Last.fm ranking). Takes the artist's name, not its id. */
     @GET("rest/getTopSongs")
     suspend fun getTopSongs(@Query("artist") artist: String, @Query("count") count: Int = 10): SubsonicEnvelope

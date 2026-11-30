@@ -1,0 +1,130 @@
+package dev.gruebling.navi.core.data.repository
+
+import dev.gruebling.navi.core.data.mapping.toDomain
+import dev.gruebling.navi.core.data.mapping.toEntity
+import dev.gruebling.navi.core.data.session.AccountCache
+import dev.gruebling.navi.core.data.util.suspendRunCatching
+import dev.gruebling.navi.core.database.dao.SongDao
+import dev.gruebling.navi.core.datastore.ListeningStatsStore
+import dev.gruebling.navi.core.model.AlbumId
+import dev.gruebling.navi.core.model.ArtistId
+import dev.gruebling.navi.core.model.ListeningStats
+import dev.gruebling.navi.core.model.Song
+import dev.gruebling.navi.core.model.SongId
+import dev.gruebling.navi.core.model.StatsArtist
+import dev.gruebling.navi.core.model.StatsPeriod
+import dev.gruebling.navi.core.model.StatsPeriodKind
+import dev.gruebling.navi.core.model.StatsSong
+import dev.gruebling.navi.core.network.CredentialsSource
+import dev.gruebling.navi.core.network.ListeningStatsApi
+import dev.gruebling.navi.core.network.NotLoggedInException
+import dev.gruebling.navi.core.network.SubsonicApi
+import dev.gruebling.navi.core.network.model.ListeningStatsDto
+import dev.gruebling.navi.core.network.ok
+import java.net.URLEncoder
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+/**
+ * The "You" tab's listening stats. The homelab computes them from Navidrome's play history (`wrapped --app`, hourly)
+ * and serves one JSON file per user, so the app only downloads and maps it. The last answer is kept in memory for
+ * the session; the server file is small and the tab refreshes it whenever it opens.
+ */
+@Singleton
+class ListeningStatsRepository @Inject constructor(
+    private val api: ListeningStatsApi,
+    private val subsonic: SubsonicApi,
+    private val songDao: SongDao,
+    private val store: ListeningStatsStore,
+    private val credentials: CredentialsSource,
+) : AccountCache {
+    /** False when the user cleared the stats URL: the "You" tab is hidden then. */
+    val enabled: Flow<Boolean> = store.siteUrl.map { it.isNotBlank() }.distinctUntilChanged()
+
+    val siteUrl: Flow<String> = store.siteUrl
+
+    private val latest = MutableStateFlow<ListeningStats?>(null)
+
+    /** Last downloaded stats of this session, null before the first answer. */
+    val stats: StateFlow<ListeningStats?> = latest.asStateFlow()
+
+    /** Downloads the logged-in user's stats. Failures keep the last answer. */
+    suspend fun refresh(): Result<ListeningStats> = suspendRunCatching {
+        val base = store.siteUrl.first().trimEnd('/')
+        check(base.isNotBlank()) { "Listening stats are turned off" }
+        val user = credentials.current()?.username ?: throw NotLoggedInException()
+        val dto = api.stats("$base/app/${URLEncoder.encode(user, "UTF-8").replace("+", "%20")}.json")
+        dto.toDomain(base).also { latest.value = it }
+    }
+
+    /**
+     * Playable songs for stats entries, in the given order: from the song cache where possible, the rest from the
+     * server (a few at a time). Songs the server no longer has are left out.
+     */
+    suspend fun songs(ids: List<SongId>): Result<List<Song>> = suspendRunCatching {
+        val wanted = ids.map { it.value }.distinct()
+        val cached = songDao.getAll(wanted).associateBy { it.id }
+        val missing = wanted.filter { it !in cached }
+        val gate = Semaphore(FETCH_PARALLELISM)
+        val fetched = coroutineScope {
+            missing.map { id ->
+                async { gate.withPermit { runCatching { subsonic.getSong(id).ok().song }.getOrNull() } }
+            }.awaitAll().filterNotNull().map { it.toEntity() }
+        }
+        if (fetched.isNotEmpty()) songDao.upsert(fetched)
+        val all = cached + fetched.associateBy { it.id }
+        wanted.mapNotNull { all[it]?.toDomain() }
+    }
+
+    suspend fun setSiteUrl(url: String) {
+        store.setSiteUrl(url)
+        latest.value = null
+    }
+
+    /** Logout: the next account must not see this one's stats. */
+    override suspend fun clear() {
+        latest.value = null
+    }
+
+    private companion object {
+        const val FETCH_PARALLELISM = 6
+    }
+}
+
+internal fun ListeningStatsDto.toDomain(base: String) = ListeningStats(
+    user = user,
+    generated = generated,
+    periods = periods.mapNotNull { p ->
+        val kind = StatsPeriodKind.of(p.key) ?: return@mapNotNull null
+        StatsPeriod(
+            kind = kind,
+            from = p.from,
+            to = p.to,
+            plays = p.plays,
+            minutes = p.minutes,
+            songs = p.songs,
+            artists = p.artists,
+            activeDays = p.activeDays,
+            topSongs = p.topSongs.map {
+                StatsSong(SongId(it.id), it.title, it.artist, it.album, it.albumId?.let(::AlbumId), it.plays, it.minutes)
+            },
+            topArtists = p.topArtists.map {
+                StatsArtist(it.id?.let(::ArtistId), it.name, it.plays, it.minutes, it.songs, it.topSong)
+            },
+            hours = List(24) { h -> p.hours.getOrElse(h) { 0 } },
+        )
+    },
+    wrappedUrl = wrapped?.let { "$base/${it.trimStart('/')}" },
+)

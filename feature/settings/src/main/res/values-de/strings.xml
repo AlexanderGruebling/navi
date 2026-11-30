@@ -57,5 +57,9 @@
     <string name="settings_getit">Musikanfragen</string>
     <string name="settings_getit_hint">https://get.example.com</string>
     <string name="settings_getit_empty">Leer lassen, um Musikanfragen auszuschalten.</string>
+    <string name="settings_stats">Hörstatistik</string>
+    <string name="settings_stats_hint">https://wrapped.example.com</string>
+    <string name="settings_stats_empty">Leer lassen, um die Statistik im Du-Tab auszuschalten.</string>
+    <string name="settings_stats_note">Deine Wiedergaben pro Monat und Jahr im Du-Tab (Wrapped im Homelab, stündlich neu). Nutzt nur deinen Benutzernamen.</string>
     <string name="settings_getit_note">Fügt Veröffentlichungen, die noch fehlen, deiner Bibliothek hinzu (getit-Dienst im Homelab). Nutzt deine Server-Anmeldung.</string>
 </resources>

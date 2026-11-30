@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import dev.gruebling.navi.core.data.repository.GetItRepository
+import dev.gruebling.navi.core.data.repository.ListeningStatsRepository
 import dev.gruebling.navi.core.data.repository.LyricsRepository
 import dev.gruebling.navi.core.data.repository.NewReleaseRepository
 import dev.gruebling.navi.core.data.repository.PlaylistSettingsCleaner
@@ -28,4 +29,6 @@ abstract class DataModule {
     @Binds @IntoSet abstract fun newReleaseMarks(impl: NewReleaseRepository): AccountCache
 
     @Binds @IntoSet abstract fun getItRequests(impl: GetItRepository): AccountCache
+
+    @Binds @IntoSet abstract fun listeningStats(impl: ListeningStatsRepository): AccountCache
 }
