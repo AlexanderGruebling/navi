@@ -97,12 +97,19 @@ fun LibraryScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val albums = viewModel.albums.collectAsLazyPagingItems()
+    val requests = hiltViewModel<RequestsViewModel>()
+    val requestsEnabled by requests.enabled.collectAsStateWithLifecycle()
     LibraryContent(
         state = state,
         albums = albums,
+        requests = requests,
+        requestsEnabled = requestsEnabled,
         onSelectTab = viewModel::selectTab,
         onSortAlbums = viewModel::setAlbumSort,
-        onRefresh = viewModel::refresh,
+        onRefresh = {
+            viewModel.refresh()
+            if (state.tab == LibraryTab.Requests) requests.refresh()
+        },
         onPlayFavorites = viewModel::playFavorites,
         onEnqueueFavorite = viewModel::enqueueFavorite,
         onOpenPlaylist = onOpenPlaylist,
@@ -117,6 +124,8 @@ fun LibraryScreen(
 private fun LibraryContent(
     state: LibraryUiState,
     albums: LazyPagingItems<Album>,
+    requests: RequestsViewModel,
+    requestsEnabled: Boolean,
     onSelectTab: (LibraryTab) -> Unit,
     onSortAlbums: (AlbumSort) -> Unit,
     onRefresh: () -> Unit,
@@ -133,6 +142,7 @@ private fun LibraryContent(
     val artistsList = rememberLazyListState()
     val favoritesList = rememberLazyListState()
     val downloadsList = rememberLazyListState()
+    val requestsList = rememberLazyListState()
 
     Column(modifier.fillMaxSize()) {
         ScreenTitle(stringResource(R.string.library_title))
@@ -144,7 +154,7 @@ private fun LibraryContent(
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            LibraryTab.entries.forEach { tab ->
+            LibraryTab.entries.filter { it != LibraryTab.Requests || requestsEnabled }.forEach { tab ->
                 NaviChip(
                     label = stringResource(tab.label),
                     selected = tab == state.tab,
@@ -172,6 +182,7 @@ private fun LibraryContent(
                 LibraryTab.Artists -> ArtistsTab(state, artistsList, onOpenArtist)
                 LibraryTab.Favorites -> FavoritesTab(state, favoritesList, onPlayFavorites, onEnqueueFavorite, onOpenAlbum, onOpenArtist)
                 LibraryTab.Downloads -> DownloadsTab(state.downloads, downloadsList, onOpenAlbum, onOpenPlaylist)
+                LibraryTab.Requests -> RequestsTab(requests, requestsList, onOpenAlbum)
             }
         }
     }
@@ -500,6 +511,7 @@ private val LibraryTab.label: Int
         LibraryTab.Artists -> R.string.library_tab_artists
         LibraryTab.Favorites -> R.string.library_tab_favorites
         LibraryTab.Downloads -> R.string.library_tab_downloads
+        LibraryTab.Requests -> R.string.library_tab_requests
     }
 
 private val AlbumSort.label: Int

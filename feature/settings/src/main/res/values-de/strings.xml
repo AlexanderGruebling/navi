@@ -54,4 +54,8 @@
     <string name="settings_release_feed_hint">https://…/releases.json</string>
     <string name="settings_release_feed_empty">Leer lassen, um neue Releases auszuschalten.</string>
     <string name="settings_save">Speichern</string>
+    <string name="settings_getit">Holen-Dienst</string>
+    <string name="settings_getit_hint">https://get.example.com</string>
+    <string name="settings_getit_empty">Leer lassen, um Holen auszuschalten.</string>
+    <string name="settings_getit_note">Lädt Veröffentlichungen in deine Bibliothek, die dort noch fehlen (getit-Dienst im Homelab). Nutzt deine Server-Anmeldung.</string>
 </resources>

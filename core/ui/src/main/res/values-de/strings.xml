@@ -47,4 +47,22 @@
     <string name="release_type_album">Album</string>
     <string name="release_type_ep">EP</string>
     <string name="release_type_single">Single</string>
+    <!-- Get it (getit service) -->
+    <string name="getit_get">Holen</string>
+    <string name="getit_open">Öffnen</string>
+    <string name="getit_retry">Nochmal</string>
+    <string name="getit_status_queued">In der Warteschlange</string>
+    <string name="getit_status_matching">Songs werden gesucht</string>
+    <string name="getit_status_downloading">Lädt %1$d von %2$d</string>
+    <string name="getit_status_finishing">Kommt in die Bibliothek</string>
+    <string name="getit_status_done">In der Bibliothek</string>
+    <plurals name="getit_status_partial">
+        <item quantity="one">In der Bibliothek · %d Song fehlt</item>
+        <item quantity="other">In der Bibliothek · %d Songs fehlen</item>
+    </plurals>
+    <string name="getit_status_failed">Fehlgeschlagen</string>
+    <plurals name="getit_songs">
+        <item quantity="one">%d Song</item>
+        <item quantity="other">%d Songs</item>
+    </plurals>
 </resources>

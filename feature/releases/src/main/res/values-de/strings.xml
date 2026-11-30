@@ -31,4 +31,10 @@
     <string name="release_open_album">Album öffnen</string>
     <string name="release_tracklist">Titelliste</string>
     <string name="release_missing">Dieses Release ist nicht mehr im Feed.</string>
+    <string name="release_get">Holen</string>
+    <string name="release_get_retry">Nochmal versuchen</string>
+    <string name="release_get_sending">Anfrage wird gesendet…</string>
+    <string name="release_get_note">Du bekommst eine Benachrichtigung, sobald es in deiner Bibliothek ist. Du kannst die Seite verlassen.</string>
+    <string name="release_get_error">Letzter Versuch: %1$s</string>
+    <string name="release_get_unreachable">Der Holen-Dienst hat nicht geantwortet. Prüf die Adresse in den Einstellungen.</string>
 </resources>
