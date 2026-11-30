@@ -10,4 +10,7 @@
     <string name="search_songs">Songs</string>
     <string name="cd_clear_search">Suche löschen</string>
     <string name="search_title">Suche</string>
+    <string name="search_catalog">Nicht in deiner Bibliothek</string>
+    <string name="search_catalog_loading">Katalog wird durchsucht…</string>
+    <string name="search_catalog_failed">Die Katalogsuche hat nicht geantwortet.</string>
 </resources>

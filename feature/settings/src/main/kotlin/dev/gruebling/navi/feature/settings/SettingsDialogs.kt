@@ -184,18 +184,25 @@ private fun RadioRow(text: String, selected: Boolean, onClick: () -> Unit) {
 
 /** Edits the new-releases feed URL; an empty field turns the feature off. */
 @Composable
-internal fun ReleaseFeedDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun ReleaseFeedDialog(
+    current: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+    title: Int = R.string.settings_release_feed,
+    hint: Int = R.string.settings_release_feed_hint,
+    emptyNote: Int = R.string.settings_release_feed_empty,
+) {
     var text by rememberSaveable { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_release_feed)) },
+        title = { Text(stringResource(title)) },
         text = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
-                placeholder = { Text(stringResource(R.string.settings_release_feed_hint)) },
-                supportingText = { Text(stringResource(R.string.settings_release_feed_empty)) },
+                placeholder = { Text(stringResource(hint)) },
+                supportingText = { Text(stringResource(emptyNote)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth(),
             )

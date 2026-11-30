@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -54,7 +55,9 @@ import dev.gruebling.navi.core.ui.theme.NaviColors
 import kotlinx.coroutines.flow.filter
 import dev.gruebling.navi.core.ui.R as UiR
 import dev.gruebling.navi.core.ui.component.SongActionsSheet
+import dev.gruebling.navi.core.ui.component.CatalogReleaseRow
 import dev.gruebling.navi.core.model.EnqueuePosition
+import dev.gruebling.navi.core.model.CatalogRelease
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 
@@ -71,6 +74,7 @@ fun SearchScreen(
         onQueryChange = viewModel::onQueryChange,
         onPlaySong = viewModel::playSong,
         onEnqueueSong = viewModel::enqueueSong,
+        onGet = viewModel::get,
         onOpenAlbum = onOpenAlbum,
         onOpenArtist = onOpenArtist,
         modifier = modifier,
@@ -83,6 +87,7 @@ private fun SearchContent(
     onQueryChange: (String) -> Unit,
     onPlaySong: (Int) -> Unit,
     onEnqueueSong: (Int, EnqueuePosition) -> Unit,
+    onGet: (CatalogRelease) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -120,10 +125,10 @@ private fun SearchContent(
 
         when {
             state.query.isBlank() -> Message(stringResource(R.string.search_empty_hint))
-            !state.hasResults && !state.isSearching -> Message(
+            !state.hasResults && !state.isSearching && !state.catalogLoading -> Message(
                 stringResource(if (state.remoteFailed) R.string.search_offline_no_results else R.string.search_no_results, state.query.trim()),
             )
-            else -> Results(state, listState, onPlaySong, onEnqueueSong, onOpenAlbum, onOpenArtist)
+            else -> Results(state, listState, onPlaySong, onEnqueueSong, onGet, onOpenAlbum, onOpenArtist)
         }
     }
 }
@@ -134,6 +139,7 @@ private fun Results(
     listState: LazyListState,
     onPlaySong: (Int) -> Unit,
     onEnqueueSong: (Int, EnqueuePosition) -> Unit,
+    onGet: (CatalogRelease) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
 ) {
@@ -199,6 +205,7 @@ private fun Results(
                 )
             }
         }
+        catalogSection(state, onGet, onOpenAlbum)
     }
     actionsFor?.let { index ->
         state.songs.getOrNull(index)?.let { song ->
@@ -212,6 +219,36 @@ private fun Results(
             )
         }
     }
+}
+
+/** "Not in your library": releases the getit service can fetch. Hidden while Get it is off. */
+private fun LazyListScope.catalogSection(state: SearchUiState, onGet: (CatalogRelease) -> Unit, onOpenAlbum: (String) -> Unit) {
+    if (state.catalog.isEmpty() && !state.catalogLoading && !state.catalogFailed) return
+    item(key = "catalog-header", contentType = "header") { MonoHeader(stringResource(R.string.search_catalog)) }
+    when {
+        state.catalog.isNotEmpty() -> items(state.catalog, key = { "catalog-${it.deezerId}" }, contentType = { "catalog" }) { release ->
+            CatalogReleaseRow(
+                release = release,
+                onGet = { onGet(release) },
+                onOpenAlbum = onOpenAlbum,
+                onRetry = { onGet(release) },
+                busy = release.deezerId in state.requesting,
+                modifier = Modifier.padding(horizontal = ScreenPadding),
+            )
+        }
+        state.catalogLoading -> item(key = "catalog-loading", contentType = "note") { CatalogNote(stringResource(R.string.search_catalog_loading)) }
+        else -> item(key = "catalog-failed", contentType = "note") { CatalogNote(stringResource(R.string.search_catalog_failed)) }
+    }
+}
+
+@Composable
+private fun CatalogNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = NaviColors.TextSecondary,
+        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp),
+    )
 }
 
 @Composable

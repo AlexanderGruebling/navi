@@ -42,7 +42,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import dev.gruebling.navi.core.model.EnqueuePosition
 
-enum class LibraryTab { Playlists, Albums, Artists, Favorites, Downloads }
+enum class LibraryTab { Playlists, Albums, Artists, Favorites, Downloads, Requests }
 
 /** One downloaded album or playlist. */
 @Immutable

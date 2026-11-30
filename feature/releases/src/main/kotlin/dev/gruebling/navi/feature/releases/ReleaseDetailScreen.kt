@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.gruebling.navi.core.model.GetItStatus
 import dev.gruebling.navi.core.model.NewRelease
 import dev.gruebling.navi.core.ui.component.AccentPlayButton
 import dev.gruebling.navi.core.ui.component.MonoLabel
@@ -52,6 +55,7 @@ import dev.gruebling.navi.core.ui.component.ReleaseCover
 import dev.gruebling.navi.core.ui.component.ScreenPadding
 import dev.gruebling.navi.core.ui.component.dashedOutline
 import dev.gruebling.navi.core.ui.component.formatTrackTime
+import dev.gruebling.navi.core.ui.component.getItStatusText
 import dev.gruebling.navi.core.ui.component.releaseMeta
 import dev.gruebling.navi.core.ui.theme.NaviColors
 import dev.gruebling.navi.core.ui.theme.NaviType
@@ -74,6 +78,7 @@ fun ReleaseDetailScreen(releaseId: String, onBack: () -> Unit, onOpenAlbum: (Str
         onToggleSaved = viewModel::toggleSaved,
         onToggleSeen = viewModel::toggleSeen,
         onPlay = viewModel::play,
+        onGet = viewModel::get,
         onOpenAlbum = onOpenAlbum,
     )
 }
@@ -86,13 +91,14 @@ internal fun ReleaseDetailContent(
     onToggleSaved: () -> Unit,
     onToggleSeen: () -> Unit,
     onPlay: () -> Unit,
+    onGet: () -> Unit,
     onOpenAlbum: (String) -> Unit,
 ) {
     val release = state?.release
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TopBar(link = release?.link?.ifBlank { null }, onBack = onBack, onOpenExternal = onOpenExternal)
         when {
-            release != null -> ReleaseBody(release, state.serverHost, onToggleSaved, onToggleSeen, onPlay, onOpenAlbum)
+            release != null -> ReleaseBody(release, state, onToggleSaved, onToggleSeen, onPlay, onGet, onOpenAlbum)
             state?.missing == true -> Text(
                 stringResource(R.string.release_missing),
                 style = MaterialTheme.typography.bodyMedium,
@@ -132,19 +138,22 @@ private fun TopBar(link: String?, onBack: () -> Unit, onOpenExternal: (String) -
 @Composable
 private fun ReleaseBody(
     release: NewRelease,
-    serverHost: String?,
+    state: ReleaseDetailUiState,
     onToggleSaved: () -> Unit,
     onToggleSeen: () -> Unit,
     onPlay: () -> Unit,
+    onGet: () -> Unit,
     onOpenAlbum: (String) -> Unit,
 ) {
+    val serverHost = state.serverHost
+    val inLibrary = state.inLibrary
     Column(
         Modifier.padding(horizontal = ScreenPadding).padding(top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Box(Modifier.align(Alignment.CenterHorizontally)) {
-            ReleaseCover(release.coverUrlLarge, inLibrary = release.inLibrary, size = 220.dp, cornerRadius = 24.dp)
-            if (!release.inLibrary) {
+            ReleaseCover(release.coverUrlLarge, inLibrary = inLibrary, size = 220.dp, cornerRadius = 24.dp)
+            if (!inLibrary) {
                 MonoLabel(
                     stringResource(R.string.release_info_only),
                     color = NaviColors.White,
@@ -163,10 +172,10 @@ private fun ReleaseBody(
             MonoLabel(releaseMeta(release, withYear = true), color = NaviColors.TextTertiary)
         }
 
-        if (release.inLibrary) {
+        if (inLibrary) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AccentPlayButton(onClick = onPlay, size = 48.dp)
-                release.libraryAlbumId?.let { id ->
+                if (state.libraryAlbumId != null) AccentPlayButton(onClick = onPlay, size = 48.dp)
+                state.libraryAlbumId?.let { id ->
                     PillButton(
                         text = stringResource(R.string.release_open_album),
                         selected = false,
@@ -175,6 +184,7 @@ private fun ReleaseBody(
                 }
             }
         } else {
+            if (state.canGet) GetItBlock(state, onGet)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(
                     text = stringResource(if (release.saved) R.string.release_saved else R.string.releases_save),
@@ -195,7 +205,7 @@ private fun ReleaseBody(
         }
 
         Notice(
-            if (release.inLibrary) {
+            if (inLibrary) {
                 stringResource(R.string.release_in_library)
             } else if (serverHost != null) {
                 stringResource(R.string.release_not_in_library, serverHost)
@@ -237,6 +247,46 @@ private fun ReleaseBody(
             }
         }
         release.label?.let { MonoLabel("℗ $it", color = NaviColors.TextTertiary) }
+    }
+}
+
+/** Get button, or the request's progress, or Retry after a failure. */
+@Composable
+private fun GetItBlock(state: ReleaseDetailUiState, onGet: () -> Unit) {
+    val request = state.request
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when {
+            state.requesting || request?.status?.isActive == true -> {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = NaviColors.White, trackColor = NaviColors.Outline)
+                    Text(
+                        request?.let { getItStatusText(it) } ?: stringResource(R.string.release_get_sending),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (request != null && request.totalTracks > 0) {
+                    LinearProgressIndicator(
+                        progress = { request.doneTracks / request.totalTracks.toFloat() },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = NaviColors.White,
+                        trackColor = NaviColors.Outline,
+                        drawStopIndicator = {},
+                    )
+                }
+                Text(stringResource(R.string.release_get_note), style = MaterialTheme.typography.bodySmall, color = NaviColors.TextSecondary)
+            }
+            request?.status == GetItStatus.Failed -> {
+                PillButton(stringResource(R.string.release_get_retry), selected = true, onClick = onGet)
+                request.error?.let {
+                    Text(stringResource(R.string.release_get_error, it), style = MaterialTheme.typography.bodySmall, color = NaviColors.TextSecondary)
+                }
+            }
+            else -> PillButton(stringResource(R.string.release_get), selected = true, onClick = onGet, icon = UiR.drawable.ic_add)
+        }
+        if (state.requestFailed) {
+            Text(stringResource(R.string.release_get_unreachable), style = MaterialTheme.typography.bodySmall, color = NaviColors.Accent)
+        }
     }
 }
 

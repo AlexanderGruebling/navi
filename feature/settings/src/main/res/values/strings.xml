@@ -54,4 +54,8 @@
     <string name="settings_release_feed_hint">https://…/releases.json</string>
     <string name="settings_release_feed_empty">Leave empty to turn new releases off.</string>
     <string name="settings_save">Save</string>
+    <string name="settings_getit">Music requests</string>
+    <string name="settings_getit_hint">https://get.example.com</string>
+    <string name="settings_getit_empty">Leave empty to turn music requests off.</string>
+    <string name="settings_getit_note">Adds releases that aren\'t in your library yet (homelab getit service). Uses your server login.</string>
 </resources>
