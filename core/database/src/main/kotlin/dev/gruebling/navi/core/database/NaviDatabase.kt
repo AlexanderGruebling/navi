@@ -1,5 +1,6 @@
 package dev.gruebling.navi.core.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import dev.gruebling.navi.core.database.dao.AlbumDao
@@ -45,6 +46,8 @@ import dev.gruebling.navi.core.database.entity.SongEntity
         NewReleaseEntity::class,
     ],
     version = 7,
+    // 6 -> 7 only adds the albums.created index: keep the queue, pending scrobbles and playlist prefs.
+    autoMigrations = [AutoMigration(from = 6, to = 7)],
     exportSchema = true,
 )
 abstract class NaviDatabase : RoomDatabase() {
