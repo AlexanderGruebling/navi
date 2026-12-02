@@ -57,8 +57,7 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
     LoginContent(
         state = state,
         onServerUrlChange = viewModel::onServerUrlChange,
-        onUsernameChange = viewModel::onUsernameChange,
-        onPasswordChange = viewModel::onPasswordChange,
+        onApiKeyChange = viewModel::onApiKeyChange,
         onSubmit = viewModel::submit,
     )
 }
@@ -67,12 +66,11 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
 internal fun LoginContent(
     state: LoginUiState,
     onServerUrlChange: (String) -> Unit,
-    onUsernameChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
+    onApiKeyChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
-    var showPassword by rememberSaveable { mutableStateOf(false) }
+    var showKey by rememberSaveable { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize()) {
         Box(
@@ -123,35 +121,27 @@ internal fun LoginContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    value = state.username,
-                    onValueChange = onUsernameChange,
-                    label = { Text(stringResource(R.string.login_username)) },
+                    value = state.apiKey,
+                    onValueChange = onApiKeyChange,
+                    label = { Text(stringResource(R.string.login_api_key)) },
                     singleLine = true,
                     enabled = !state.inProgress,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentType = ContentType.Username },
-                )
-                OutlinedTextField(
-                    value = state.password,
-                    onValueChange = onPasswordChange,
-                    label = { Text(stringResource(R.string.login_password)) },
-                    singleLine = true,
-                    enabled = !state.inProgress,
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                        autoCorrectEnabled = false,
+                    ),
                     keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); onSubmit() }),
                     trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
+                        IconButton(onClick = { showKey = !showKey }) {
                             Icon(
-                                painterResource(if (showPassword) UiR.drawable.ic_visibility_off else UiR.drawable.ic_visibility),
-                                contentDescription = stringResource(
-                                    if (showPassword) R.string.login_hide_password else R.string.login_show_password,
-                                ),
+                                painterResource(if (showKey) UiR.drawable.ic_visibility_off else UiR.drawable.ic_visibility),
+                                contentDescription = stringResource(if (showKey) R.string.login_hide_key else R.string.login_show_key),
                             )
                         }
                     },
+                    supportingText = { Text(stringResource(R.string.login_api_key_hint)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics { contentType = ContentType.Password },
@@ -183,6 +173,7 @@ internal fun LoginContent(
 private fun errorText(error: LoginResult): String = when (error) {
     LoginResult.InvalidUrl -> stringResource(R.string.login_error_invalid_url)
     LoginResult.WrongCredentials -> stringResource(R.string.login_error_credentials)
+    LoginResult.KeysNotSupported -> stringResource(R.string.login_error_keys_not_supported)
     LoginResult.UnknownHost -> stringResource(R.string.login_error_unknown_host)
     LoginResult.Unreachable -> stringResource(R.string.login_error_unreachable)
     LoginResult.TlsError -> stringResource(R.string.login_error_tls)

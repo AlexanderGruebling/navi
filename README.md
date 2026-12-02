@@ -37,8 +37,8 @@ network is slow, and streams in a sensible quality on mobile data.
 - **Music requests ("Get it")**: add albums, EPs and singles that aren't in the library. An Add button on new releases, a "Not in
   your library" section in Search (catalog search) and Library → Requests with each request's progress. The
   homelab `getit` service downloads them (Deezer tracklist and tags, audio from YouTube Music) into the library and
-  sends a push when they're in; the button then turns into Open / Play. The service checks the normal Subsonic
-  token, so it needs no extra login. Address in Settings (blank = off).
+  sends a push when they're in; the button then turns into Open / Play. The service checks the app's API key
+  with Navidrome, so it needs no extra login. Address in Settings (blank = off).
 - **You tab**: your listening stats for this month, the last 30 days and this year: minutes, plays, songs, active
   days, a dot-matrix listening clock, top songs (tap to play) and top artists. It links your automatic "On Repeat"
   playlist and, once it exists, your Wrapped page. The homelab computes the stats hourly from Navidrome's play
@@ -96,10 +96,12 @@ Feature modules depend on `core` only, never on each other. Wiring happens in `a
 
 ## How some things work
 
-**Login and credentials.** The app uses Subsonic token auth (`t = md5(password + salt)`, a fresh salt per
-request), so the password never goes over the wire. The password is stored encrypted with AES-256-GCM, using a
-non-exportable key in the Android Keystore. If the key is lost (app data cleared, device restored), the app
-asks for the login again.
+**Login and credentials.** The app logs in with an OpenSubsonic API key only (Navidrome 0.65+: "Players & API
+keys", one key per player), never with a password. Every request carries `apiKey`; the user name comes from
+`tokenInfo` at login. A lost phone means revoking its key in Navidrome, no password change. The key is stored
+encrypted with AES-256-GCM, using a non-exportable key in the Android Keystore. If that Keystore key is lost (app
+data cleared, device restored), the app asks for the login again. Builds before API keys stored the password: the
+first start of a newer build deletes it and shows the login screen with the old server address filled in.
 
 **Cache first.** Screens read from Room and refresh from the server in the background, so they show content
 right away and still work when the server is slow. Logout clears the database.

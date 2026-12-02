@@ -57,7 +57,7 @@ object ImageModule {
         .build()
 }
 
-/** Authenticated URL, built at load time (fresh salt), never stored in the model or the cache key. */
+/** Authenticated URL, built at load time, never stored in the model or the cache key (it carries the API key). */
 private class CoverArtMapper(private val credentials: CredentialsSource) : Mapper<CoverArtRequest, Uri> {
     override fun map(data: CoverArtRequest, options: Options): Uri? {
         val creds = credentials.current() ?: return null

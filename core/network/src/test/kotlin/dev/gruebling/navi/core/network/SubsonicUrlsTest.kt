@@ -6,19 +6,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SubsonicUrlsTest {
-    private val creds = ServerCredentials("https://example.com", "anna", "sesame")
+    private val creds = ServerCredentials("https://example.com", "anna", "nds_sesame1234567890abcd")
 
     @Test
-    fun `adds all auth parameters`() {
-        val url = SubsonicUrls.build(creds, listOf("rest", "ping"), salt = "c19b2d")
+    fun `adds the API key and nothing else that names the user`() {
+        val url = SubsonicUrls.build(creds, listOf("rest", "ping"))
         assertEquals("/rest/ping", url.encodedPath)
-        assertEquals("anna", url.queryParameter("u"))
-        assertEquals("26719a1196d2a940705a59634eb18eab", url.queryParameter("t"))
-        assertEquals("c19b2d", url.queryParameter("s"))
+        assertEquals("nds_sesame1234567890abcd", url.queryParameter("apiKey"))
+        // The server rejects a key next to any of these (error 43).
+        listOf("u", "p", "t", "s", "jwt").forEach { assertEquals(it, null, url.queryParameter(it)) }
         assertEquals(SubsonicAuth.API_VERSION, url.queryParameter("v"))
         assertEquals(SubsonicAuth.CLIENT_NAME, url.queryParameter("c"))
         assertEquals("json", url.queryParameter("f"))
-        assertEquals(null, url.queryParameter("p")) // never the plain password
     }
 
     @Test

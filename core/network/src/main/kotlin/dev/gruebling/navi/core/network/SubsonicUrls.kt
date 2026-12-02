@@ -1,14 +1,15 @@
 package dev.gruebling.navi.core.network
 
 import dev.gruebling.navi.core.model.ServerCredentials
+import dev.gruebling.navi.core.network.SubsonicAuth.addAuth
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
  * Builds authenticated Subsonic URLs.
  *
- * Every URL carries a fresh salt and token, so the URL itself is useless as a cache key.
- * Image and audio caches must use [coverArtCacheKey] / [streamCacheKey] instead.
+ * Every URL carries the API key. Image and audio caches use [coverArtCacheKey] / [streamCacheKey] instead of the URL,
+ * so they survive a new key.
  */
 object SubsonicUrls {
     /** Placeholder host used as Retrofit base URL; [SubsonicRequestInterceptor] swaps in the real server. */
@@ -22,18 +23,13 @@ object SubsonicUrls {
         credentials: ServerCredentials,
         pathSegments: List<String>,
         query: List<Pair<String, String?>> = emptyList(),
-        salt: String = SubsonicAuth.newSalt(),
     ): HttpUrl {
         val builder = credentials.serverUrl.toHttpUrl().newBuilder()
         pathSegments.filter { it.isNotEmpty() }.forEach(builder::addPathSegment)
         // null = leave the parameter out (OkHttp would add it without a value)
         query.forEach { (name, value) -> if (value != null) builder.addQueryParameter(name, value) }
         return builder
-            .addQueryParameter("u", credentials.username)
-            .addQueryParameter("t", SubsonicAuth.token(credentials.password, salt))
-            .addQueryParameter("s", salt)
-            .addQueryParameter("v", SubsonicAuth.API_VERSION)
-            .addQueryParameter("c", SubsonicAuth.CLIENT_NAME)
+            .addAuth(credentials.apiKey)
             .addQueryParameter("f", "json")
             .build()
     }

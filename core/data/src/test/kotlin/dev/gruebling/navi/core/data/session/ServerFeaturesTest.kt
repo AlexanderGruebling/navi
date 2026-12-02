@@ -29,6 +29,7 @@ class ServerFeaturesTest {
         override suspend fun load(): ServerCredentials? = null
         override suspend fun save(credentials: ServerCredentials) = Unit
         override suspend fun clear() = Unit
+        override suspend fun lastServerUrl(): String? = null
     }
 
     private fun TestScope.features(): Pair<ServerFeatures, ServerFeaturesStore> {
