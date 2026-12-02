@@ -63,7 +63,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.gruebling.navi.core.playback.model.PlayerState
 import dev.gruebling.navi.core.playback.model.RepeatMode
 import dev.gruebling.navi.core.ui.component.AccentPlayButton
@@ -184,11 +187,15 @@ private fun FullPlayer(
     // Polled position, read only by the seek bar's draw phase and the small time labels.
     val position = remember { mutableLongStateOf(0L) }
     var scrubMs by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(current?.songId, state.isPlaying) {
-        while (true) {
-            position.longValue = viewModel.positionMs()
-            if (!state.isPlaying) break
-            delay(200)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(current?.songId, state.isPlaying, lifecycle) {
+        // Only while visible, like the mini player's progress.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                position.longValue = viewModel.positionMs()
+                if (!state.isPlaying) break
+                delay(200)
+            }
         }
     }
 
@@ -296,7 +303,7 @@ private fun FullPlayer(
                 onScrub = { scrubMs = it },
             )
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                MonoLabel(formatTrackTime(scrubMs ?: position.longValue))
+                ElapsedTime { scrubMs ?: position.longValue }
                 Spacer(Modifier.weight(1f))
                 MonoLabel(formatTrackTime(state.durationMs))
             }
@@ -362,6 +369,12 @@ private fun QueuePosition(state: PlayerState, modifier: Modifier = Modifier) {
             .background(NaviColors.Black.copy(alpha = 0.55f), MaterialTheme.shapes.extraSmall)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     )
+}
+
+/** Its own scope: the polled position recomposes this label only, not the whole player. */
+@Composable
+private fun ElapsedTime(positionMs: () -> Long) {
+    MonoLabel(formatTrackTime(positionMs()))
 }
 
 @Composable

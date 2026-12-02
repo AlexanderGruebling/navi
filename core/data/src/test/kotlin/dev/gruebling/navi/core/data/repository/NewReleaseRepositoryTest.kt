@@ -75,7 +75,7 @@ class NewReleaseRepositoryTest {
         val client = OkHttpClient.Builder().addInterceptor(SubsonicRequestInterceptor { CredentialsSource { creds } }).build()
         db = inMemoryDatabase()
         store = NewReleaseStore(PreferenceDataStoreFactory.create(scope = storeScope) { tmp.newFile("settings.preferences_pb").also { it.delete() } })
-        repo = NewReleaseRepository(ReleaseFeedApi.create(client, SubsonicClientFactory.json), db.newReleaseDao(), store, SubsonicClientFactory.json)
+        repo = NewReleaseRepository(ReleaseFeedApi.create(client, SubsonicClientFactory.json), db.newReleaseDao(), store, SubsonicClientFactory.json, Dispatchers.Unconfined)
     }
 
     @After

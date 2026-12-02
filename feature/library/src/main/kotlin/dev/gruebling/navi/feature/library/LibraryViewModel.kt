@@ -25,6 +25,7 @@ import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -107,6 +109,7 @@ class LibraryViewModel @Inject constructor(
         artistRepository.observeArtists().map(::groupByLetter),
         favoritesRepository.observeFavorites(),
     ) { playlists, artistGroups, favorites -> Triple(playlists, artistGroups, favorites) }
+        .flowOn(Dispatchers.Default) // sorting and grouping whole lists
 
     private val downloadsUi = combine(downloads.collections, downloads.totalBytes, downloads.allowMobileData) { list, total, mobile ->
         DownloadsUi(

@@ -3,6 +3,7 @@ package dev.gruebling.navi.core.playback
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaSession
 import dev.gruebling.navi.core.data.di.IoDispatcher
 import dev.gruebling.navi.core.database.dao.PlaybackDao
@@ -33,8 +34,13 @@ class QueuePersistence @Inject constructor(
         player.addListener(this)
     }
 
+    // Called before onEvents for the same change. Source updates (a track's duration became known) also change the
+    // timeline but leave the items as they are, and they come for nearly every song.
+    override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) queueDirty = true
+    }
+
     override fun onEvents(player: Player, events: Player.Events) {
-        if (events.contains(Player.EVENT_TIMELINE_CHANGED)) queueDirty = true
         if (events.containsAny(
                 Player.EVENT_TIMELINE_CHANGED,
                 Player.EVENT_MEDIA_ITEM_TRANSITION,

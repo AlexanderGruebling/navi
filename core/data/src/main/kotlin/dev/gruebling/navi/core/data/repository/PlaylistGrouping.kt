@@ -28,6 +28,8 @@ class PlaylistGrouping(
     companion object {
         val DEFAULT_CHARTS_PATTERN = Regex("""charts|top \d+|weekly""", RegexOption.IGNORE_CASE)
 
+        private val SPACES = Regex("""\s{2,}""")
+
         private val TAG = Regex("""\[(charts|foryou|for-you|für-dich|fuer-dich|mine)]""", RegexOption.IGNORE_CASE)
 
         private fun tagGroup(comment: String): PlaylistGroup? =
@@ -40,7 +42,7 @@ class PlaylistGrouping(
 
         /** The comment as shown in the app: without grouping tags. */
         fun displayComment(comment: String?): String? =
-            comment?.replace(TAG, "")?.replace(Regex("""\s{2,}"""), " ")?.trim()?.takeIf { it.isNotEmpty() }
+            comment?.replace(TAG, "")?.replace(SPACES, " ")?.trim()?.takeIf { it.isNotEmpty() }
 
         /** Identifies a track list; equal lists give equal signatures. */
         fun signature(songIds: List<String>): String {

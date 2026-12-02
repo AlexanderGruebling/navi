@@ -62,6 +62,13 @@ private val DOT_IDS = intArrayOf(
 internal object WidgetViews {
     private var logo: Bitmap? = null
 
+    /** Whether any of the player widgets is placed; without one there is nothing to render. */
+    fun hasPlayers(context: Context): Boolean {
+        val manager = AppWidgetManager.getInstance(context)
+        return manager.idsOf<PlayerWidget>(context) != null || manager.idsOf<PlayerSmallWidget>(context) != null ||
+            manager.idsOf<MediaCardWidget>(context) != null
+    }
+
     fun pushPlayers(context: Context, now: NowPlaying?, cover: Bitmap?, source: String?) {
         val manager = AppWidgetManager.getInstance(context)
         // Per widget: the dot-matrix title is an image sized to that widget's width.

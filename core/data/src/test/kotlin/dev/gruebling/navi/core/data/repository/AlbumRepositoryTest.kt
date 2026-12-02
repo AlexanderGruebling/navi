@@ -10,6 +10,7 @@ import dev.gruebling.navi.core.database.NaviDatabase
 import dev.gruebling.navi.core.model.AlbumId
 import dev.gruebling.navi.core.model.AlbumListType
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -30,7 +31,7 @@ class AlbumRepositoryTest {
     fun setUp() {
         server = FakeSubsonicServer()
         db = inMemoryDatabase()
-        repo = AlbumRepository(server.api, db.albumDao(), db.songDao(), clock, db)
+        repo = AlbumRepository(server.api, db.albumDao(), db.songDao(), clock, db, Dispatchers.Unconfined)
     }
 
     @After

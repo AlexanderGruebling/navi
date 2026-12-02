@@ -23,6 +23,10 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE starredAt IS NOT NULL ORDER BY starredAt DESC")
     fun observeStarred(): Flow<List<SongEntity>>
 
+    /** One row instead of all favourites; null while the song isn't cached. */
+    @Query("SELECT starredAt IS NOT NULL FROM songs WHERE id = :id")
+    fun observeIsStarred(id: String): Flow<Boolean?>
+
     @Query("SELECT starredAt FROM songs WHERE id = :id")
     suspend fun starredAt(id: String): Long?
 

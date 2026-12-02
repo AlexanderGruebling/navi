@@ -44,7 +44,7 @@ import dev.gruebling.navi.core.database.entity.SongEntity
         PendingScrobbleEntity::class,
         NewReleaseEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class NaviDatabase : RoomDatabase() {

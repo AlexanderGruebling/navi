@@ -1,5 +1,6 @@
 package dev.gruebling.navi.core.network.di
 
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -13,6 +14,7 @@ import dev.gruebling.navi.core.network.SubsonicRequestInterceptor
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 
@@ -47,11 +49,18 @@ object NetworkModule {
             }
             .build()
 
-    @Provides
-    @Singleton
-    fun subsonicApi(client: OkHttpClient, json: Json): SubsonicApi = SubsonicClientFactory.createApi(client, json)
+    // The APIs are created on the main thread at startup (MainViewModel -> SessionManager); the client is built on
+    // the first request instead, which runs on a background thread.
 
     @Provides
     @Singleton
-    fun releaseFeedApi(client: OkHttpClient, json: Json): ReleaseFeedApi = ReleaseFeedApi.create(client, json)
+    fun subsonicApi(client: Lazy<OkHttpClient>, json: Json): SubsonicApi =
+        SubsonicClientFactory.createApi(lazyCalls(client), json)
+
+    @Provides
+    @Singleton
+    fun releaseFeedApi(client: Lazy<OkHttpClient>, json: Json): ReleaseFeedApi =
+        ReleaseFeedApi.create(lazyCalls(client), json)
+
+    private fun lazyCalls(client: Lazy<OkHttpClient>) = Call.Factory { request -> client.get().newCall(request) }
 }

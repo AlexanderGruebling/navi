@@ -36,7 +36,7 @@ data class SongEntity(
     val rgAlbumPeak: Float? = null,
 )
 
-@Entity(tableName = "albums", indices = [Index("sortName"), Index("artistId"), Index("starredAt")])
+@Entity(tableName = "albums", indices = [Index("sortName"), Index("artistId"), Index("starredAt"), Index("created")])
 data class AlbumEntity(
     @PrimaryKey val id: String,
     val name: String,

@@ -21,8 +21,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -49,20 +51,27 @@ class Downloads @Inject constructor(
     val allowMobileData: Flow<Boolean> = settings.allowMobileData
     val totalBytes: Flow<Long> = files.downloaded.mapLatest { files.sizeOf() }
 
-    private val phase: Flow<DownloadStatus.Phase> = workManager.getWorkInfosForUniqueWorkFlow(WORK_NAME).map { infos ->
-        when (infos.lastOrNull()?.state) {
-            WorkInfo.State.RUNNING -> DownloadStatus.Phase.Running
-            WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> DownloadStatus.Phase.WaitingForNetwork
-            else -> DownloadStatus.Phase.Incomplete
-        }
-    }.distinctUntilChanged()
+    // Cold and wrapped: WorkManager initializes on first use, which shouldn't happen on the main thread at startup
+    // (Downloads is created early) or at all while nothing is downloaded.
+    private val phase: Flow<DownloadStatus.Phase> = flow { emitAll(workManager.getWorkInfosForUniqueWorkFlow(WORK_NAME)) }
+        .map { infos ->
+            when (infos.lastOrNull()?.state) {
+                WorkInfo.State.RUNNING -> DownloadStatus.Phase.Running
+                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> DownloadStatus.Phase.WaitingForNetwork
+                else -> DownloadStatus.Phase.Incomplete
+            }
+        }.distinctUntilChanged()
 
+    /** Song lists and the work state are only watched while [target] is downloaded. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun status(target: DownloadTarget): Flow<DownloadStatus> =
-        combine(settings.targets, library.observeSongIds(target), files.downloaded, phase) { targets, ids, have, phase ->
-            if (target !in targets) return@combine DownloadStatus.None
-            val done = ids.count { it in have }
-            if (ids.isNotEmpty() && done == ids.size) DownloadStatus.Complete(ids.size)
-            else DownloadStatus.Partial(done, ids.size, phase)
+        settings.targets.map { target in it }.distinctUntilChanged().flatMapLatest { kept ->
+            if (!kept) return@flatMapLatest flowOf(DownloadStatus.None)
+            combine(library.observeSongIds(target), files.downloaded, phase) { ids, have, phase ->
+                val done = ids.count { it in have }
+                if (ids.isNotEmpty() && done == ids.size) DownloadStatus.Complete(ids.size)
+                else DownloadStatus.Partial(done, ids.size, phase)
+            }
         }.distinctUntilChanged()
 
     /** Downloaded albums and playlists, albums first, each by name. */

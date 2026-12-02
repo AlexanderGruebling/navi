@@ -1,5 +1,6 @@
 package dev.gruebling.navi.core.data.repository
 
+import dev.gruebling.navi.core.data.di.DefaultDispatcher
 import dev.gruebling.navi.core.data.mapping.toDomain
 import dev.gruebling.navi.core.data.mapping.toEntity
 import dev.gruebling.navi.core.data.util.suspendRunCatching
@@ -17,9 +18,12 @@ import androidx.room.withTransaction
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 /** Starred songs, albums and artists. Starring is optimistic: Room first, server second, rollback on failure. */
 @Singleton
@@ -30,11 +34,18 @@ class FavoritesRepository @Inject constructor(
     private val albumDao: AlbumDao,
     private val artistDao: ArtistDao,
     private val clock: Clock,
+    @DefaultDispatcher private val cpu: CoroutineDispatcher,
 ) {
     fun observeFavorites(): Flow<Favorites> =
         combine(songDao.observeStarred(), albumDao.observeStarred(), artistDao.observeStarred()) { s, al, ar ->
             Favorites(s.map { it.toDomain() }, al.map { it.toDomain() }, ar.map { it.toDomain() })
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().flowOn(cpu)
+
+    /** Whether one song is starred; a song that isn't cached counts as not starred. */
+    fun observeIsStarred(id: SongId): Flow<Boolean> =
+        songDao.observeIsStarred(id.value).map { it == true }.distinctUntilChanged()
+
+    suspend fun isStarred(id: SongId): Boolean = songDao.starredAt(id.value) != null
 
     suspend fun refreshFavorites(): Result<Unit> = suspendRunCatching {
         val starred = api.getStarred2().ok().starred2 ?: return@suspendRunCatching

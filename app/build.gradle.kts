@@ -31,6 +31,8 @@ android {
 
     androidResources {
         localeFilters += listOf("en", "de")
+        // Bundled fonts stay uncompressed in the APK, so they are memory-mapped instead of inflated to the heap.
+        noCompress += "ttf"
     }
 }
 

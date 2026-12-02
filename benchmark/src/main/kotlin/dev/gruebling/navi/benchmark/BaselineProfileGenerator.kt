@@ -15,11 +15,22 @@ class BaselineProfileGenerator {
     @get:Rule
     val rule = BaselineProfileRule()
 
+    /** Startup only: this one also feeds the startup profile (dex layout of the startup path), so keep it small. */
     @Test
-    fun generate() = rule.collect(
+    fun startup() = rule.collect(
         packageName = PACKAGE,
-        // Startup gets its own profile too (used for the dex layout of the startup path).
         includeInStartupProfile = true,
+    ) {
+        pressHome()
+        startActivityAndWait()
+        waitForHome()
+    }
+
+    /** The main screens: compiled ahead of time, but not part of the startup profile. */
+    @Test
+    fun journeys() = rule.collect(
+        packageName = PACKAGE,
+        includeInStartupProfile = false,
     ) {
         pressHome()
         startActivityAndWait()
