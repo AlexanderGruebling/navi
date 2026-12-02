@@ -9,7 +9,6 @@ import dev.gruebling.navi.core.model.ServerCredentials
 import dev.gruebling.navi.core.model.deezerIdOf
 import dev.gruebling.navi.core.network.CredentialsSource
 import dev.gruebling.navi.core.network.GetItApi
-import dev.gruebling.navi.core.network.SubsonicAuth
 import dev.gruebling.navi.core.network.SubsonicClientFactory
 import dev.gruebling.navi.core.network.SubsonicRequestInterceptor
 import java.util.concurrent.CopyOnWriteArrayList
@@ -47,7 +46,7 @@ class GetItRepositoryTest {
 
     @get:Rule val tmp = TemporaryFolder()
 
-    private val creds = ServerCredentials("http://music.invalid", "sheet", "secret")
+    private val creds = ServerCredentials("http://music.invalid", "sheet", "nds_secret90123456789abcd")
 
     private fun request(id: Int, deezer: Long, status: String, extra: String = "") =
         """{"id":$id,"deezer_id":$deezer,"title":"Club Kid","artist":"Shygirl","type":"ep","cover":"https://img/$deezer.jpg",
@@ -88,17 +87,15 @@ class GetItRepositoryTest {
     private suspend fun useTestServer() = store.setServerUrl(server.url("/").toString())
 
     @Test
-    fun `search sends the Subsonic token auth and maps the results`() = runTest {
+    fun `search sends the API key and maps the results`() = runTest {
         useTestServer()
         val results = repo.search("club kid").getOrThrow()
 
         val call = recorded.single()
         assertEquals("/api/search", call.url.encodedPath)
         assertEquals("club kid", call.url.queryParameter("q"))
-        assertEquals("sheet", call.url.queryParameter("u"))
-        val salt = call.url.queryParameter("s")!!
-        assertEquals(SubsonicAuth.token("secret", salt), call.url.queryParameter("t"))
-        assertNull("no password on the wire", call.url.queryParameter("p"))
+        assertEquals("nds_secret90123456789abcd", call.url.queryParameter("apiKey"))
+        assertNull("no user name next to the key", call.url.queryParameter("u"))
 
         val (ep, album) = results
         assertEquals(ReleaseType.Ep, ep.type)

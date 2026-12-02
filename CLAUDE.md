@@ -35,9 +35,9 @@ There is no lint, ktlint, detekt or spotless setup.
 **Navigation.** Navigation 3 uses `@Serializable` `NavKey` routes in `core/navigation/Routes.kt`. There are four top-level tabs (Home, Search, Library, You), and each keeps its own back stack (`NaviAppState`).
 
 **Data flow (cache first).**
-- `core:network`: Retrofit Subsonic API, token auth (`md5(password + salt)` with a fresh salt per request) and stream/cover URL building.
+- `core:network`: Retrofit Subsonic API, OpenSubsonic API key auth (`apiKey` on every request; never `u`/`p`/`t`/`s` next to it, the server rejects that with error 43) and stream/cover URL building. Password login was removed on purpose (2026-12-02): two users, own server, no public release.
 - `core:database`: the Room cache.
-- `core:datastore`: credentials and settings. The password is encrypted with AES-256-GCM using an Android Keystore key. If the key is lost, the user has to log in again.
+- `core:datastore`: credentials and settings. The API key is encrypted with AES-256-GCM using an Android Keystore key. If the Keystore key is lost, the user has to log in again. A leftover `password_enc` from older builds is deleted on load.
 - `core:data`: repositories. Screens observe Room flows while the repositories refresh from the server in the background.
 - Use `suspendRunCatching` (`core/data/util/Results.kt`) instead of `runCatching`, so coroutine cancellation is not swallowed.
 - The Room DB uses `fallbackToDestructiveMigration`, so a schema change only needs a version bump. Schemas are exported to `core/database/schemas/`. Room is a cache only: anything the user sets lives in DataStore (`PlaylistSettingsStore`, `DownloadSettingsStore`), or a schema change wipes it.

@@ -23,6 +23,7 @@ data class SubsonicResponse(
 
     val openSubsonicExtensions: List<OpenSubsonicExtension>? = null,
     val user: User? = null,
+    val tokenInfo: TokenInfo? = null,
     val playlists: Playlists? = null,
     val playlist: Playlist? = null,
     val albumList2: AlbumList2? = null,
@@ -42,6 +43,10 @@ data class SubsonicResponse(
 ) {
     val isOk: Boolean get() = status == "ok"
 }
+
+/** OpenSubsonic `tokenInfo`. */
+@Serializable
+data class TokenInfo(val username: String)
 
 /** OpenSubsonic `getLyricsBySongId`: one entry per language / variant. */
 @Serializable

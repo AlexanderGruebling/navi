@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.gruebling.navi.core.model.ServerCredentials
 import java.io.File
 import kotlinx.coroutines.flow.first
+import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -31,7 +32,7 @@ class EncryptedCredentialStoreTest {
         return EncryptedCredentialStore(ds, cipher, Base64Codec()) to ds
     }
 
-    private val creds = ServerCredentials("https://music.example.com", "anna", "sesame & \$ecret")
+    private val creds = ServerCredentials("https://music.example.com", "anna", "nds_sesame1234567890abcd")
 
     @Test
     fun `round trip`() = runTest {
@@ -42,15 +43,15 @@ class EncryptedCredentialStoreTest {
     }
 
     @Test
-    fun `password is not stored in plain text`() = runTest {
+    fun `key is not stored in plain text`() = runTest {
         val (store, ds) = store()
         store.save(creds)
-        val raw = ds.data.first()[stringPreferencesKey("password_enc")]!!
+        val raw = ds.data.first()[stringPreferencesKey("api_key_enc")]!!
         assertFalse(raw.contains("sesame"))
     }
 
     @Test
-    fun `undecryptable password means logged out`() = runTest {
+    fun `undecryptable key means logged out`() = runTest {
         val cipher = XorCipher()
         val (store, _) = store(cipher)
         store.save(creds)
@@ -64,10 +65,26 @@ class EncryptedCredentialStoreTest {
         store.save(creds)
         store.clear()
         assertNull(store.load())
+        assertNull(store.lastServerUrl())
     }
 
     @Test
-    fun `toString never shows the password`() {
+    fun `old password login is deleted, its server stays for the login screen`() = runTest {
+        val (store, ds) = store()
+        ds.edit {
+            it[stringPreferencesKey("server_url")] = "https://music.example.com"
+            it[stringPreferencesKey("username")] = "anna"
+            it[stringPreferencesKey("password_enc")] = "c2VzYW1l"
+        }
+        assertNull(store.load())
+        val prefs = ds.data.first()
+        assertNull(prefs[stringPreferencesKey("password_enc")])
+        assertNull(prefs[stringPreferencesKey("username")])
+        assertEquals("https://music.example.com", store.lastServerUrl())
+    }
+
+    @Test
+    fun `toString never shows the key`() {
         assertFalse(creds.toString().contains("sesame"))
     }
 }

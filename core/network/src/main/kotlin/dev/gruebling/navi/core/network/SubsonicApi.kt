@@ -16,6 +16,10 @@ interface SubsonicApi {
     @GET("rest/ping")
     suspend fun ping(@Tag credentials: ServerCredentials? = null): SubsonicEnvelope
 
+    /** OpenSubsonic `apiKeyAuthentication`: the user the key belongs to. Used at login, which only has the key. */
+    @GET("rest/tokenInfo")
+    suspend fun tokenInfo(@Tag credentials: ServerCredentials? = null): SubsonicEnvelope
+
     @GET("rest/getOpenSubsonicExtensions")
     suspend fun getOpenSubsonicExtensions(@Tag credentials: ServerCredentials? = null): SubsonicEnvelope
 
@@ -138,7 +142,11 @@ interface SubsonicApi {
 /** Subsonic reports errors with HTTP 200 and `status: failed`. */
 class SubsonicException(val code: Int, message: String?) : Exception("Subsonic error $code: $message") {
     companion object {
+        const val MISSING_PARAMETER = 10
         const val WRONG_CREDENTIALS = 40
+        /** OpenSubsonic: the server doesn't support this way of logging in (here: API keys). */
+        const val AUTH_NOT_SUPPORTED = 42
+        const val INVALID_API_KEY = 44
         const val NOT_AUTHORIZED = 50
         const val NOT_FOUND = 70
     }

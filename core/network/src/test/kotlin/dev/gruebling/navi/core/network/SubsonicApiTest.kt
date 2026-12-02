@@ -8,6 +8,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -21,7 +22,7 @@ class SubsonicApiTest {
     @Before
     fun setUp() {
         server.start()
-        stored = ServerCredentials(server.url("/").toString().removeSuffix("/"), "anna", "sesame")
+        stored = ServerCredentials(server.url("/").toString().removeSuffix("/"), "anna", "nds_sesame1234567890abcd")
         val client = OkHttpClient.Builder()
             .addInterceptor(SubsonicRequestInterceptor { CredentialsSource { stored } })
             .build()
@@ -37,7 +38,7 @@ class SubsonicApiTest {
     }
 
     @Test
-    fun `requests go to the stored server with token auth`() = runTest {
+    fun `requests go to the stored server with the API key`() = runTest {
         enqueueFixture("ping_ok.json")
         val response = api.ping().ok()
         assertEquals("navidrome", response.type)
@@ -45,20 +46,19 @@ class SubsonicApiTest {
 
         val url = server.takeRequest().url
         assertEquals("/rest/ping", url.encodedPath)
-        assertEquals("anna", url.queryParameter("u"))
-        val salt = url.queryParameter("s")!!
-        assertEquals(SubsonicAuth.token("sesame", salt), url.queryParameter("t"))
+        assertEquals(stored!!.apiKey, url.queryParameter("apiKey"))
+        assertNull(url.queryParameter("u"))
         assertEquals("json", url.queryParameter("f"))
     }
 
     @Test
     fun `credentials tag overrides the stored login`() = runTest {
         enqueueFixture("ping_ok.json")
-        val candidate = stored!!.copy(username = "bert", password = "other")
-        api.ping(candidate)
+        val candidate = stored!!.copy(username = "", apiKey = "nds_other67890123456789ab")
+        api.tokenInfo(candidate)
         val url = server.takeRequest().url
-        assertEquals("bert", url.queryParameter("u"))
-        assertEquals(SubsonicAuth.token("other", url.queryParameter("s")!!), url.queryParameter("t"))
+        assertEquals("/rest/tokenInfo", url.encodedPath)
+        assertEquals("nds_other67890123456789ab", url.queryParameter("apiKey"))
     }
 
     @Test

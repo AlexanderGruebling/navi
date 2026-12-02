@@ -16,12 +16,11 @@ import kotlinx.coroutines.launch
 @Immutable
 data class LoginUiState(
     val serverUrl: String = "",
-    val username: String = "",
-    val password: String = "",
+    val apiKey: String = "",
     val inProgress: Boolean = false,
     val error: LoginResult? = null,
 ) {
-    val canSubmit: Boolean get() = !inProgress && serverUrl.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
+    val canSubmit: Boolean get() = !inProgress && serverUrl.isNotBlank() && apiKey.isNotBlank()
     val isPlainHttp: Boolean get() = serverUrl.trim().startsWith("http://", ignoreCase = true)
 }
 
@@ -32,9 +31,16 @@ class LoginViewModel @Inject constructor(
     private val _state = MutableStateFlow(LoginUiState())
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
 
+    init {
+        // After a logout or the switch from passwords to API keys: the server stays, only the key is new.
+        viewModelScope.launch {
+            val last = session.lastServerUrl() ?: return@launch
+            _state.update { if (it.serverUrl.isEmpty()) it.copy(serverUrl = last) else it }
+        }
+    }
+
     fun onServerUrlChange(value: String) = _state.update { it.copy(serverUrl = value, error = null) }
-    fun onUsernameChange(value: String) = _state.update { it.copy(username = value, error = null) }
-    fun onPasswordChange(value: String) = _state.update { it.copy(password = value, error = null) }
+    fun onApiKeyChange(value: String) = _state.update { it.copy(apiKey = value, error = null) }
 
     /** On success the session state flips to LoggedIn and the app leaves this screen by itself. */
     fun submit() {
@@ -42,7 +48,7 @@ class LoginViewModel @Inject constructor(
         if (!current.canSubmit) return
         _state.update { it.copy(inProgress = true, error = null) }
         viewModelScope.launch {
-            val result = session.login(current.serverUrl, current.username, current.password)
+            val result = session.login(current.serverUrl, current.apiKey)
             _state.update {
                 it.copy(inProgress = false, error = result.takeUnless { r -> r is LoginResult.Success })
             }

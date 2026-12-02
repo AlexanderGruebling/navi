@@ -30,6 +30,8 @@ sealed interface LoginResult {
     data class Success(val serverType: String?, val serverVersion: String?, val openSubsonic: Boolean) : LoginResult
     data object InvalidUrl : LoginResult
     data object WrongCredentials : LoginResult
+    /** The server is a Subsonic server, but doesn't take API keys (Navidrome before 0.65, other servers). */
+    data object KeysNotSupported : LoginResult
     data object UnknownHost : LoginResult
     data object Unreachable : LoginResult
     data object TlsError : LoginResult
@@ -60,15 +62,25 @@ class SessionManager @Inject constructor(
 
     override fun current(): ServerCredentials? = credentials
 
-    suspend fun login(serverUrl: String, username: String, password: String): LoginResult {
+    /** Checks [apiKey] with `tokenInfo`, which also names the user it belongs to, and saves the login. */
+    suspend fun login(serverUrl: String, apiKey: String): LoginResult {
         val url = ServerUrl.normalize(serverUrl) ?: return LoginResult.InvalidUrl
-        val candidate = ServerCredentials(url, username.trim(), password)
+        var candidate = ServerCredentials(url, username = "", apiKey = apiKey.trim())
         val result = try {
-            val response = api.ping(candidate).response
+            val response = api.tokenInfo(candidate).response
+            val username = response.tokenInfo?.username
             when {
-                response.isOk -> LoginResult.Success(response.type, response.serverVersion, response.openSubsonic)
-                response.error?.code == SubsonicException.WRONG_CREDENTIALS -> LoginResult.WrongCredentials
-                else -> LoginResult.ServerError(response.error?.message)
+                response.isOk && !username.isNullOrEmpty() -> {
+                    candidate = candidate.copy(username = username)
+                    LoginResult.Success(response.type, response.serverVersion, response.openSubsonic)
+                }
+                response.isOk -> LoginResult.KeysNotSupported
+                else -> when (response.error?.code) {
+                    SubsonicException.WRONG_CREDENTIALS, SubsonicException.INVALID_API_KEY -> LoginResult.WrongCredentials
+                    // Servers without key support ask for the user name (10: required parameter missing) or say so.
+                    SubsonicException.MISSING_PARAMETER, SubsonicException.AUTH_NOT_SUPPORTED -> LoginResult.KeysNotSupported
+                    else -> LoginResult.ServerError(response.error?.message)
+                }
             }
         } catch (e: HttpException) {
             if (e.code() == 404 || e.code() == 405) LoginResult.NotSubsonic else LoginResult.ServerError("HTTP ${e.code()}")
@@ -93,6 +105,8 @@ class SessionManager @Inject constructor(
         }
         return result
     }
+
+    suspend fun lastServerUrl(): String? = store.lastServerUrl()
 
     suspend fun logout() {
         store.clear()

@@ -29,6 +29,7 @@ class SessionManagerTest {
         override suspend fun load() = saved
         override suspend fun save(credentials: ServerCredentials) { saved = credentials }
         override suspend fun clear() { saved = null }
+        override suspend fun lastServerUrl() = saved?.serverUrl
     }
 
     @Before
@@ -53,16 +54,18 @@ class SessionManagerTest {
     private fun respond(body: String, code: Int = 200) =
         server.enqueue(MockResponse.Builder().code(code).body(body).build())
 
-    private val ok = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.64.2","openSubsonic":true}}"""
-    private val wrong = """{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":40,"message":"Wrong username or password"}}}"""
+    private val ok = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.65.0","openSubsonic":true}}"""
+    private val tokenInfo = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.65.0","openSubsonic":true,"tokenInfo":{"username":"anna"}}}"""
+    private val invalidKey = """{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":44,"message":"Invalid API key"}}}"""
+    private val missingUser = """{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":10,"message":"required parameter 'u' is missing"}}}"""
 
     @Test
     fun `restores a saved login at startup`() = runTest {
-        store.saved = ServerCredentials("https://music.example.com", "anna", "pw")
+        store.saved = ServerCredentials("https://music.example.com", "anna", "nds_annakey123456789abcd")
         val s = newSession()
         advanceUntilIdle()
         assertEquals(SessionState.LoggedIn("https://music.example.com", "anna"), s.state.value)
-        assertEquals("pw", s.current()?.password)
+        assertEquals("nds_annakey123456789abcd", s.current()?.apiKey)
     }
 
     @Test
@@ -76,39 +79,52 @@ class SessionManagerTest {
     @Test
     fun `successful login is saved and used for later requests`() = runTest {
         val s = newSession(); advanceUntilIdle()
-        respond(ok)
-        val result = s.login(serverUrl, " anna ", "pw")
-        assertEquals(LoginResult.Success("navidrome", "0.64.2", true), result)
-        assertEquals("anna", store.saved?.username)
+        respond(tokenInfo)
+        val result = s.login(serverUrl, " nds_annakey123456789abcd ")
+        assertEquals(LoginResult.Success("navidrome", "0.65.0", true), result)
+        val login = server.takeRequest().url
+        assertEquals("/rest/tokenInfo", login.encodedPath)
+        assertEquals("nds_annakey123456789abcd", login.queryParameter("apiKey"))
+        assertEquals("anna", store.saved?.username) // from tokenInfo, never typed in
+        assertEquals("nds_annakey123456789abcd", store.saved?.apiKey)
         assertTrue(s.state.value is SessionState.LoggedIn)
 
         respond(ok)
         api.ping() // uses the stored login now
-        server.takeRequest()
-        assertEquals("anna", server.takeRequest().url.queryParameter("u"))
+        assertEquals("nds_annakey123456789abcd", server.takeRequest().url.queryParameter("apiKey"))
     }
 
     @Test
-    fun `wrong password is reported and not saved`() = runTest {
+    fun `unknown or revoked key is reported and not saved`() = runTest {
         val s = newSession(); advanceUntilIdle()
-        respond(wrong)
-        assertEquals(LoginResult.WrongCredentials, s.login(serverUrl, "anna", "nope"))
+        respond(invalidKey)
+        assertEquals(LoginResult.WrongCredentials, s.login(serverUrl, "nds_nope"))
         assertNull(store.saved)
         assertEquals(SessionState.LoggedOut, s.state.value)
+    }
+
+    @Test
+    fun `server without API keys says so`() = runTest {
+        val s = newSession(); advanceUntilIdle()
+        respond(missingUser) // what a server answers that only knows u + p / t + s
+        assertEquals(LoginResult.KeysNotSupported, s.login(serverUrl, "nds_x"))
+        respond(ok) // ok, but no tokenInfo: the server ignored the endpoint's meaning
+        assertEquals(LoginResult.KeysNotSupported, s.login(serverUrl, "nds_x"))
+        assertNull(store.saved)
     }
 
     @Test
     fun `HTML page means not a Subsonic server`() = runTest {
         val s = newSession(); advanceUntilIdle()
         respond("<html><body>Caddy works!</body></html>")
-        assertEquals(LoginResult.NotSubsonic, s.login(serverUrl, "anna", "pw"))
+        assertEquals(LoginResult.NotSubsonic, s.login(serverUrl, "nds_x"))
     }
 
     @Test
     fun `404 means not a Subsonic server`() = runTest {
         val s = newSession(); advanceUntilIdle()
         respond("not found", code = 404)
-        assertEquals(LoginResult.NotSubsonic, s.login(serverUrl, "anna", "pw"))
+        assertEquals(LoginResult.NotSubsonic, s.login(serverUrl, "nds_x"))
     }
 
     @Test
@@ -116,19 +132,19 @@ class SessionManagerTest {
         val s = newSession(); advanceUntilIdle()
         val url = serverUrl
         server.close()
-        assertEquals(LoginResult.Unreachable, s.login(url, "anna", "pw"))
+        assertEquals(LoginResult.Unreachable, s.login(url, "nds_x"))
     }
 
     @Test
     fun `invalid address is rejected without a request`() = runTest {
         val s = newSession(); advanceUntilIdle()
-        assertEquals(LoginResult.InvalidUrl, s.login("  ", "anna", "pw"))
+        assertEquals(LoginResult.InvalidUrl, s.login("  ", "nds_x"))
         assertEquals(0, server.requestCount)
     }
 
     @Test
     fun `logout clears the login`() = runTest {
-        store.saved = ServerCredentials("https://music.example.com", "anna", "pw")
+        store.saved = ServerCredentials("https://music.example.com", "anna", "nds_annakey123456789abcd")
         val s = newSession(); advanceUntilIdle()
         s.logout()
         assertNull(store.saved)
