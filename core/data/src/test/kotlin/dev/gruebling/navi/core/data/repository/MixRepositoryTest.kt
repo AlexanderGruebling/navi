@@ -6,6 +6,7 @@ import dev.gruebling.navi.core.data.testing.FakeSubsonicServer.Companion.ok
 import dev.gruebling.navi.core.data.testing.FakeSubsonicServer.Companion.song
 import dev.gruebling.navi.core.data.testing.inMemoryDatabase
 import dev.gruebling.navi.core.database.NaviDatabase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,7 +26,7 @@ class MixRepositoryTest {
     fun setUp() {
         server = FakeSubsonicServer()
         db = inMemoryDatabase()
-        repo = MixRepository(server.api, db.songDao())
+        repo = MixRepository(server.api, db.songDao(), Dispatchers.Unconfined)
     }
 
     @After

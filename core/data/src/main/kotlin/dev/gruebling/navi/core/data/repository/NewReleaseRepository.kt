@@ -1,5 +1,6 @@
 package dev.gruebling.navi.core.data.repository
 
+import dev.gruebling.navi.core.data.di.DefaultDispatcher
 import dev.gruebling.navi.core.data.mapping.toDomainOrNull
 import dev.gruebling.navi.core.data.mapping.toDto
 import dev.gruebling.navi.core.data.mapping.toEntity
@@ -12,11 +13,14 @@ import dev.gruebling.navi.core.network.ReleaseFeedApi
 import dev.gruebling.navi.core.network.model.ReleaseDto
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -30,6 +34,7 @@ class NewReleaseRepository @Inject constructor(
     private val dao: NewReleaseDao,
     private val store: NewReleaseStore,
     private val json: Json,
+    @DefaultDispatcher private val cpu: CoroutineDispatcher,
 ) : AccountCache {
     /** False when the user cleared the feed URL: the feature is hidden then. */
     val enabled: Flow<Boolean> = store.feedUrl.map { it.isNotBlank() }.distinctUntilChanged()
@@ -46,19 +51,21 @@ class NewReleaseRepository @Inject constructor(
             (feed + dropped)
                 .map { it.copy(seen = it.id in seen, saved = it.id in saved) }
                 .sortedWith(NEWEST_FIRST)
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().flowOn(cpu)
 
     fun observeRelease(id: String): Flow<NewRelease?> =
-        observeReleases().map { list -> list.firstOrNull { it.id == id } }.distinctUntilChanged()
+        observeReleases().map { list -> list.firstOrNull { it.id == id } }.distinctUntilChanged().flowOn(cpu)
 
     /** Downloads the feed. Does nothing while the feature is off. */
     suspend fun refresh(): Result<Unit> = suspendRunCatching {
         val url = store.feedUrl.first()
         if (url.isBlank()) return@suspendRunCatching
-        val releases = api.feed(url).releases.mapNotNull { dto -> dto.toDomainOrNull()?.let { dto to it } }
-        dao.replaceAll(releases.mapIndexed { i, (_, release) -> release.toEntity(i, json) })
-        store.refreshSaved(releases.associate { (dto, _) -> dto.id to encode(dto) })
-        store.retainSeen(releases.mapTo(HashSet()) { it.second.id } + store.saved.first().keys)
+        withContext(cpu) {
+            val releases = api.feed(url).releases.mapNotNull { dto -> dto.toDomainOrNull()?.let { dto to it } }
+            dao.replaceAll(releases.mapIndexed { i, (_, release) -> release.toEntity(i, json) })
+            store.refreshSaved(releases.associate { (dto, _) -> dto.id to encode(dto) })
+            store.retainSeen(releases.mapTo(HashSet()) { it.second.id } + store.saved.first().keys)
+        }
     }
 
     suspend fun setSeen(ids: Collection<String>, seen: Boolean) = store.setSeen(ids, seen)

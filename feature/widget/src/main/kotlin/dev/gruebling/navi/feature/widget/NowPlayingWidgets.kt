@@ -22,6 +22,7 @@ import dev.gruebling.navi.core.data.repository.FavoritesRepository
 import dev.gruebling.navi.core.data.session.AccountCache
 import dev.gruebling.navi.core.data.session.SessionManager
 import dev.gruebling.navi.core.data.session.SessionState
+import dev.gruebling.navi.core.model.SongId
 import dev.gruebling.navi.core.playback.MediaItems
 import dev.gruebling.navi.core.playback.PlayerWatcher
 import dev.gruebling.navi.core.playback.QueuePersistence
@@ -33,8 +34,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -50,7 +53,7 @@ class NowPlayingWidgets @Inject constructor(
     @ApplicationContext private val context: Context,
     private val queuePersistence: QueuePersistence,
     private val session: SessionManager,
-    favorites: FavoritesRepository,
+    private val favorites: FavoritesRepository,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : PlayerWatcher, AccountCache {
     private val covers = WidgetCovers(context)
@@ -61,7 +64,8 @@ class NowPlayingWidgets @Inject constructor(
     private var shown: NowPlaying? = null
     private var shownDots = -1
     private var shownBars = -1
-    private var starred: Set<String> = emptySet()
+    /** The song the widgets show, for the heart's collector; null while nothing is shown (or no widget placed). */
+    private val shownSongId = MutableStateFlow<String?>(null)
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -82,14 +86,16 @@ class NowPlayingWidgets @Inject constructor(
 
     init {
         // The media card's heart follows favorites changed anywhere: in the app, or by the heart itself.
+        // Watches only the shown song's row, and nothing while no song is shown.
         appScope.launch(Dispatchers.Main) {
-            favorites.observeFavorites().map { f -> f.songs.mapTo(HashSet()) { it.id.value } }.distinctUntilChanged().collect { ids ->
-                starred = ids
-                val current = shown ?: return@collect
-                if (current.starred == (current.songId in ids)) return@collect
-                val player = player
-                show(if (player != null) player.nowPlaying() else current.copy(starred = !current.starred))
-            }
+            shownSongId
+                .flatMapLatest { id -> if (id == null) emptyFlow() else favorites.observeIsStarred(SongId(id)).map { id to it } }
+                .collect { (id, isStarred) ->
+                    val current = shown ?: return@collect
+                    if (current.songId != id || current.starred == isStarred) return@collect
+                    val player = player
+                    show(if (player != null) player.nowPlaying() else current.copy(starred = isStarred))
+                }
         }
     }
 
@@ -124,11 +130,18 @@ class NowPlayingWidgets @Inject constructor(
     private fun showLater(now: suspend () -> NowPlaying?) {
         render?.cancel()
         render = appScope.launch(Dispatchers.Main) {
+            // No widget placed: skip the cover and the views. A widget placed later asks for them via refresh().
+            if (!WidgetViews.hasPlayers(context)) {
+                shown = null
+                shownSongId.value = null
+                return@launch
+            }
             // A process started by a widget hasn't restored the login yet; covers and server name need it.
             session.state.first { it != SessionState.Loading }
-            val state = now()
+            val state = now()?.let { it.copy(starred = favorites.isStarred(SongId(it.songId))) }
             val cover = covers.load(state?.coverArt)
             shown = state
+            shownSongId.value = state?.songId
             shownDots = state?.progress(PROGRESS_DOTS) ?: 0
             shownBars = state?.progress(PROGRESS_BARS) ?: 0
             WidgetViews.pushPlayers(context, state, cover, serverName())
@@ -179,7 +192,8 @@ class NowPlayingWidgets @Inject constructor(
         positionMs = positionMs,
         positionAtMs = SystemClock.elapsedRealtime(),
         durationMs = durationMs,
-        starred = mediaId in starred,
+        // Filled in from the database when shown.
+        starred = false,
     )
 
     /** The server's host name for the media card's header, like the design's "music.home". */

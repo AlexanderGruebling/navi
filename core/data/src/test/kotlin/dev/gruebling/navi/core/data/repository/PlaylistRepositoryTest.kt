@@ -73,7 +73,7 @@ class PlaylistRepositoryTest {
         }
         db = inMemoryDatabase()
         settings = PlaylistSettingsStore(PreferenceDataStoreFactory.create(scope = storeScope) { tmp.newFile("settings.preferences_pb").also { it.delete() } })
-        repo = PlaylistRepository(server.api, db.playlistDao(), db.songDao(), db, settings)
+        repo = PlaylistRepository(server.api, db.playlistDao(), db.songDao(), db, settings, Dispatchers.Unconfined)
     }
 
     @After

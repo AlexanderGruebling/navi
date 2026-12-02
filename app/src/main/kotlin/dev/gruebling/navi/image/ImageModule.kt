@@ -13,6 +13,7 @@ import coil3.request.Options
 import coil3.request.crossfade
 import coil3.toUri
 import dagger.Binds
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -38,13 +39,14 @@ object ImageModule {
     @Singleton
     fun imageLoader(
         @ApplicationContext context: Context,
-        client: OkHttpClient,
+        client: Lazy<OkHttpClient>,
         credentials: CredentialsSource,
     ): ImageLoader = ImageLoader.Builder(context)
         .components {
             add(CoverArtKeys)
             add(CoverArtMapper(credentials))
-            add(OkHttpNetworkFetcherFactory(callFactory = { client }))
+            // Built on the first network fetch (off the main thread), not with the image loader.
+            add(OkHttpNetworkFetcherFactory(callFactory = { client.get() }))
         }
         .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
         .diskCache {

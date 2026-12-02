@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -50,11 +51,20 @@ class PlaybackController @Inject constructor(
         MediaController.Builder(context, token).buildAsync().await().also { c ->
             controller = c
             c.addListener(object : Player.Listener {
+                private var playlistChanged = false
+
+                // Comes before onEvents. Source updates (a track's duration became known) change the timeline for
+                // nearly every song but leave the items as they are, so only playlist changes rebuild the queue.
+                override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                    if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) playlistChanged = true
+                }
+
                 override fun onEvents(player: Player, events: Player.Events) {
-                    publish(rebuildQueue = events.contains(Player.EVENT_TIMELINE_CHANGED))
+                    publish(rebuildQueue = playlistChanged, timelineChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
+                    playlistChanged = false
                 }
             })
-            publish(rebuildQueue = true)
+            publish(rebuildQueue = true, timelineChanged = true)
         }
     }
 
@@ -159,10 +169,13 @@ class PlaybackController @Inject constructor(
         scope.launch(Dispatchers.Main.immediate) { connection.await().block() }
     }
 
-    private fun publish(rebuildQueue: Boolean) {
+    /** [rebuildQueue]: the items changed. [timelineChanged]: for any reason; the play order is cheap to redo. */
+    private fun publish(rebuildQueue: Boolean, timelineChanged: Boolean) {
         val c = controller ?: return
-        if (rebuildQueue) queueCache = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toEntry() }
-        if (rebuildQueue || orderShuffle != c.shuffleModeEnabled) {
+        // The count check is a safety net: the session batches updates, so a playlist change could arrive under a
+        // later source update's reason.
+        if (rebuildQueue || c.mediaItemCount != queueCache.size) queueCache =(0 until c.mediaItemCount).map { c.getMediaItemAt(it).toEntry() }
+        if (rebuildQueue || timelineChanged || orderShuffle != c.shuffleModeEnabled) {
             orderCache = c.playOrder()
             orderShuffle = c.shuffleModeEnabled
         }

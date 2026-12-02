@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -55,10 +54,8 @@ class PlayerViewModel @Inject constructor(
     val messages: SharedFlow<Int> = _messages
 
     /** Whether the current track is starred; follows optimistic updates from anywhere in the app. */
-    val isCurrentStarred: StateFlow<Boolean> = combine(
-        playback.state.map { it.current?.songId }.distinctUntilChanged(),
-        favorites.observeFavorites().map { f -> f.songs.mapTo(HashSet()) { it.id.value } },
-    ) { id, starred -> id != null && id in starred }
+    val isCurrentStarred: StateFlow<Boolean> = playback.state.map { it.current?.songId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(false) else favorites.observeIsStarred(SongId(id)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Lyrics of the current song; fetched once per song while anyone collects (the player host does, always). */

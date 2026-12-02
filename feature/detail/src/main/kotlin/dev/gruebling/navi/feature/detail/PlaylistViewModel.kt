@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -66,11 +67,12 @@ class PlaylistViewModel @AssistedInject constructor(
 
     val state: StateFlow<CollectionUiState> = combine(
         detail,
-        shown,
-        playback.state.map { it.current?.songId },
+        // The track list is built once per change of the shown songs, not for every player or download update.
+        shown.map { songs -> songs to songs.orEmpty().toTrackUi(showCovers = true) },
+        playback.state.map { it.current?.songId }.distinctUntilChanged(),
         refreshFailed,
         downloads.ui(target),
-    ) { d: PlaylistDetail?, songs, currentSongId, failed, download ->
+    ) { d: PlaylistDetail?, (songs, tracks), currentSongId, failed, download ->
         val playlist = d?.playlist
         CollectionUiState(
             header = playlist?.let {
@@ -84,7 +86,7 @@ class PlaylistViewModel @AssistedInject constructor(
                     mosaic = d.mosaic.map { m -> m.value }.toImmutableList(),
                 )
             },
-            tracks = songs.orEmpty().toTrackUi(showCovers = true),
+            tracks = tracks,
             currentSongId = currentSongId,
             refreshFailed = failed,
             hasNewerContent = songs != null && songs != latest && latest.isNotEmpty(),

@@ -1,5 +1,6 @@
 package dev.gruebling.navi.core.data.repository
 
+import dev.gruebling.navi.core.data.di.DefaultDispatcher
 import dev.gruebling.navi.core.data.mapping.toDomain
 import dev.gruebling.navi.core.data.mapping.toEntity
 import dev.gruebling.navi.core.data.util.suspendRunCatching
@@ -17,12 +18,14 @@ import dev.gruebling.navi.core.network.model.Artist as NetworkArtist
 import dev.gruebling.navi.core.network.ok
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 @Singleton
 class ArtistRepository @Inject constructor(
@@ -30,25 +33,30 @@ class ArtistRepository @Inject constructor(
     private val artistDao: ArtistDao,
     private val albumDao: AlbumDao,
     private val songDao: SongDao,
+    @DefaultDispatcher private val cpu: CoroutineDispatcher,
 ) {
     fun observeArtists(): Flow<List<Artist>> =
-        artistDao.observeAll().map { list -> list.map { it.toDomain() } }.distinctUntilChanged()
+        artistDao.observeAll().map { list -> list.map { it.toDomain() } }.distinctUntilChanged().flowOn(cpu)
 
     suspend fun refreshArtists(): Result<Unit> = suspendRunCatching {
-        val index = api.getArtists().ok().artists?.index.orEmpty()
-        artistDao.replaceAll(index.flatMap { group -> group.artist.map { it.toEntity(indexLetter = group.name) } })
+        withContext(cpu) {
+            val index = api.getArtists().ok().artists?.index.orEmpty()
+            artistDao.replaceAll(index.flatMap { group -> group.artist.map { it.toEntity(indexLetter = group.name) } })
+        }
     }
 
     fun observeArtist(id: ArtistId): Flow<ArtistDetail?> =
         combine(artistDao.observe(id.value), albumDao.observeByArtist(id.value)) { artist, albums ->
             artist?.let { ArtistDetail(it.toDomain(), albums.map { a -> a.toDomain() }) }
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().flowOn(cpu)
 
     suspend fun refreshArtist(id: ArtistId): Result<Unit> = suspendRunCatching {
-        val remote = api.getArtist(id.value).ok().artist ?: error("Artist ${id.value} missing in response")
-        upsertKeepingIndex(listOf(remote))
-        val existing = albumDao.getAll(remote.album.map { it.id }).associateBy({ it.id }, { it.syncedAt })
-        albumDao.upsert(remote.album.map { it.toEntity(existing[it.id]) })
+        withContext(cpu) {
+            val remote = api.getArtist(id.value).ok().artist ?: error("Artist ${id.value} missing in response")
+            upsertKeepingIndex(listOf(remote))
+            val existing = albumDao.getAll(remote.album.map { it.id }).associateBy({ it.id }, { it.syncedAt })
+            albumDao.upsert(remote.album.map { it.toEntity(existing[it.id]) })
+        }
     }
 
     fun observeArtistInfo(id: ArtistId): Flow<ArtistInfo> =
@@ -63,13 +71,13 @@ class ArtistRepository @Inject constructor(
                 topSongs = top.map { it.toDomain() },
                 similarArtists = similar.map { it.toDomain() },
             )
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().flowOn(cpu)
 
     /**
      * Loads biography, similar artists and top songs. The two calls fail independently (getTopSongs needs the
      * artist's name, and both depend on the server's Last.fm setup); the result is a failure if either failed.
      */
-    suspend fun refreshArtistInfo(id: ArtistId, name: String): Result<Unit> = coroutineScope {
+    suspend fun refreshArtistInfo(id: ArtistId, name: String): Result<Unit> = withContext(cpu) {
         val info = async {
             suspendRunCatching {
                 val remote = api.getArtistInfo2(id.value).ok().artistInfo2
@@ -101,6 +109,8 @@ class ArtistRepository @Inject constructor(
 }
 
 private val lastFmLink = Regex("""<a\b[^>]*>\s*Read more on Last\.fm\s*</a>\.?""", RegexOption.IGNORE_CASE)
+private val trailingSpaces = Regex("[ \t]+\n")
+private val extraBlankLines = Regex("\n{3,}")
 
 /** Last.fm biographies are HTML and end in a "Read more on Last.fm" link; the page shows its own link instead. */
 internal fun cleanBiography(html: String?): String? {
@@ -108,6 +118,6 @@ internal fun cleanBiography(html: String?): String? {
     // Paragraphs come as plain newlines, which HTML parsing would collapse into spaces.
     val withoutLink = html.replace(lastFmLink, "").replace("\n", "<br>")
     val text = android.text.Html.fromHtml(withoutLink, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
-    return text.replace('\u00A0', ' ').replace(Regex("[ \t]+\n"), "\n").replace(Regex("\n{3,}"), "\n\n")
+    return text.replace('\u00A0', ' ').replace(trailingSpaces, "\n").replace(extraBlankLines, "\n\n")
         .trim().ifEmpty { null }
 }

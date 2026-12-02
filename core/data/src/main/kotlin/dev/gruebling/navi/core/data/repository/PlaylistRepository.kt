@@ -1,6 +1,7 @@
 package dev.gruebling.navi.core.data.repository
 
 import androidx.room.withTransaction
+import dev.gruebling.navi.core.data.di.DefaultDispatcher
 import dev.gruebling.navi.core.data.mapping.toDomain
 import dev.gruebling.navi.core.data.mapping.toEntity
 import dev.gruebling.navi.core.data.mapping.toInstant
@@ -22,17 +23,19 @@ import dev.gruebling.navi.core.network.SubsonicApi
 import dev.gruebling.navi.core.network.ok
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /**
  * Playlists, stale-while-revalidate: `observe*` read Room and emit at once; `refresh*` fetch from the server and
@@ -45,6 +48,7 @@ class PlaylistRepository @Inject constructor(
     private val songDao: SongDao,
     private val db: NaviDatabase,
     private val settingsStore: PlaylistSettingsStore,
+    @DefaultDispatcher private val cpu: CoroutineDispatcher,
 ) {
     private val grouping = PlaylistGrouping()
 
@@ -66,7 +70,7 @@ class PlaylistRepository @Inject constructor(
     fun observePlaylists(): Flow<List<Playlist>> =
         combine(playlistDao.observeAll(), settings) { rows, settings ->
             rows.map { it.toDomain(settings[it.playlist.id]) }.sortedWith(HOME_ORDER)
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().flowOn(cpu)
 
     fun observePlaylist(id: PlaylistId): Flow<PlaylistDetail?> =
         combine(
@@ -76,7 +80,7 @@ class PlaylistRepository @Inject constructor(
             settings,
         ) { row, songs, mosaic, settings ->
             row?.let { PlaylistDetail(it.toDomain(settings[id.value]), songs.map { s -> s.toDomain() }, mosaic.map(::CoverArtId)) }
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().flowOn(cpu)
 
     /**
      * Creates a playlist with [songIds] in this order (e.g. the play queue) and reloads the playlist list. The ids go
@@ -126,44 +130,46 @@ class PlaylistRepository @Inject constructor(
      * without the list jumping). [prefetchSmartLimit] caps the smart ones for huge setups.
      */
     suspend fun refreshPlaylists(prefetchSmartLimit: Int = 12): Result<Unit> = suspendRunCatching {
-        val remote = api.getPlaylists().ok().playlists?.playlist.orEmpty()
-        val cached = playlistDao.getAll().associateBy { it.id }
-        playlistDao.replaceAll(
-            remote.mapIndexed { i, p -> p.toEntity(position = i, contentSignature = cached[p.id]?.contentSignature) },
-        )
-        settingsStore.retainOnly(remote.mapTo(HashSet()) { it.id })
-        val toLoad = remote.filter { p ->
-            val old = cached[p.id]
-            when {
-                p.validUntil != null -> true
-                old?.contentSignature == null -> true
-                else -> old.changed != p.toEntity(0, null).changed
+        withContext(cpu) {
+            val remote = api.getPlaylists().ok().playlists?.playlist.orEmpty()
+            val cached = playlistDao.getAll().associateBy { it.id }
+            playlistDao.replaceAll(
+                remote.mapIndexed { i, p -> p.toEntity(position = i, contentSignature = cached[p.id]?.contentSignature) },
+            )
+            settingsStore.retainOnly(remote.mapTo(HashSet()) { it.id })
+            val toLoad = remote.filter { p ->
+                val old = cached[p.id]
+                when {
+                    p.validUntil != null -> true
+                    old?.contentSignature == null -> true
+                    else -> old.changed != p.toEntity(0, null).changed
+                }
+            }.let { list ->
+                val (smart, plain) = list.partition { it.validUntil != null }
+                plain + smart.take(prefetchSmartLimit)
             }
-        }.let { list ->
-            val (smart, plain) = list.partition { it.validUntil != null }
-            plain + smart.take(prefetchSmartLimit)
-        }
-        val permits = Semaphore(4)
-        coroutineScope {
+            val permits = Semaphore(4)
             toLoad.map { p -> async { permits.withPermit { refreshPlaylist(PlaylistId(p.id)).getOrThrow() } } }.awaitAll()
         }
     }
 
     /** Reloads one playlist with its tracks. Smart playlists are re-evaluated by the server on this call. */
     suspend fun refreshPlaylist(id: PlaylistId): Result<Unit> = suspendRunCatching {
-        val remote = api.getPlaylist(id.value).ok().playlist ?: error("Playlist ${id.value} missing in response")
-        val songIds = remote.entry.map { it.id }
-        val signature = PlaylistGrouping.signature(songIds)
-        // One transaction: observers (home, the playlist screen) see one change instead of five.
-        db.withTransaction {
-            songDao.upsert(remote.entry.map { it.toEntity() })
-            val position = playlistDao.get(id.value)?.position ?: Int.MAX_VALUE
-            playlistDao.upsert(listOf(remote.toEntity(position, signature)))
-            playlistDao.replaceSongs(id.value, songIds, signature)
-            // First time we see this playlist's content: that is the baseline, not "new".
-            val prefs = playlistDao.prefs(id.value)
-            if (prefs?.seenSignature == null) {
-                playlistDao.upsertPrefs((prefs ?: PlaylistPrefsEntity(id.value)).copy(seenSignature = signature))
+        withContext(cpu) {
+            val remote = api.getPlaylist(id.value).ok().playlist ?: error("Playlist ${id.value} missing in response")
+            val songIds = remote.entry.map { it.id }
+            val signature = PlaylistGrouping.signature(songIds)
+            // One transaction: observers (home, the playlist screen) see one change instead of five.
+            db.withTransaction {
+                songDao.upsert(remote.entry.map { it.toEntity() })
+                val position = playlistDao.get(id.value)?.position ?: Int.MAX_VALUE
+                playlistDao.upsert(listOf(remote.toEntity(position, signature)))
+                playlistDao.replaceSongs(id.value, songIds, signature)
+                // First time we see this playlist's content: that is the baseline, not "new".
+                val prefs = playlistDao.prefs(id.value)
+                if (prefs?.seenSignature == null) {
+                    playlistDao.upsertPrefs((prefs ?: PlaylistPrefsEntity(id.value)).copy(seenSignature = signature))
+                }
             }
         }
     }

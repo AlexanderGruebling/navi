@@ -7,6 +7,7 @@ import dev.gruebling.navi.core.data.testing.FakeSubsonicServer.Companion.song
 import dev.gruebling.navi.core.data.testing.inMemoryDatabase
 import dev.gruebling.navi.core.database.NaviDatabase
 import dev.gruebling.navi.core.model.ArtistId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -28,7 +29,7 @@ class ArtistRepositoryTest {
     fun setUp() {
         server = FakeSubsonicServer()
         db = inMemoryDatabase()
-        repo = ArtistRepository(server.api, db.artistDao(), db.albumDao(), db.songDao())
+        repo = ArtistRepository(server.api, db.artistDao(), db.albumDao(), db.songDao(), Dispatchers.Unconfined)
     }
 
     @After

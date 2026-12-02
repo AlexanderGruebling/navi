@@ -94,7 +94,9 @@ internal fun NetworkPlaylist.toEntity(position: Int, contentSignature: String?) 
 /** Case- and accent-insensitive enough for sorting ("Ärzte" next to "Arzte"); SQLite's NOCASE only knows ASCII. */
 internal fun sortKey(name: String): String =
     java.text.Normalizer.normalize(name.trim().lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
+        .replace(COMBINING_MARKS, "")
+
+private val COMBINING_MARKS = Regex("\\p{Mn}+")
 
 // entity -> domain
 

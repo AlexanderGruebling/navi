@@ -1,6 +1,7 @@
 package dev.gruebling.navi.core.playback
 
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.test.utils.TestExoPlayerBuilder
 import androidx.test.core.app.ApplicationProvider
@@ -84,5 +85,21 @@ class QueuePersistenceTest {
         persistence.save()
 
         assertEquals(listOf("items:a,b", "state"), dao.writes)
+    }
+
+    @Test
+    fun `a source update does not rewrite the queue, a playlist change does`() = runTest {
+        val dao = FakeDao()
+        val persistence = QueuePersistence(dao, UnconfinedTestDispatcher(testScheduler))
+        persistence.attach(player, backgroundScope)
+        persistence.save()
+
+        // A track's duration became known: same items.
+        persistence.onTimelineChanged(player.currentTimeline, Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
+        persistence.save()
+        player.addMediaItem(MediaItem.Builder().setMediaId("c").setUri(NaviUris.stream("c")).build())
+        persistence.save()
+
+        assertEquals(listOf("items:a,b", "state", "items:a,b,c"), dao.writes)
     }
 }

@@ -40,20 +40,34 @@ class DownloadSync @Inject constructor(
         val refreshed = HashSet<DownloadTarget>()
         val failedTargets = HashSet<DownloadTarget>()
         val failedSongs = HashSet<String>()
+        // Reading every target's song list is the expensive part of a round; it only changes with the targets or
+        // when a target was reloaded, not per downloaded song.
+        var wanted: Set<String> = emptySet()
+        var wantedFor: Set<DownloadTarget>? = null
         while (true) {
             // Targets added while this run is going on are reloaded too; removed ones stop counting.
             val targets = settings.targets.first()
-            for (t in targets - refreshed - failedTargets) {
+            val toRefresh = targets - refreshed - failedTargets
+            for (t in toRefresh) {
                 if (library.refresh(t)) refreshed += t else failedTargets += t
             }
             val quality = settings.quality.first()
-            val wanted = wanted(targets)
+            if (targets != wantedFor || toRefresh.isNotEmpty()) {
+                wanted = wanted(targets)
+                wantedFor = targets
+            }
             val have = files.downloadedNow()
             onProgress(wanted.count { it in have }, wanted.size)
             val next = wanted.firstOrNull { it !in have && it !in failedSongs }
             if (next == null) {
                 // Nothing left to load; settle unless the targets changed meanwhile.
                 if (settings.targets.first() != targets) continue
+                // Or the cached song lists did (e.g. a downloaded playlist was opened and reloaded in the app).
+                val current = wanted(targets)
+                if (current != wanted) {
+                    wanted = current
+                    continue
+                }
                 if (failedTargets.isEmpty()) files.deleteAllExcept(wanted)
                 return if (failedSongs.isEmpty() && failedTargets.isEmpty()) Outcome.Done else Outcome.Incomplete
             }

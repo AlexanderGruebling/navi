@@ -9,6 +9,7 @@ import dev.gruebling.navi.core.data.testing.inMemoryDatabase
 import dev.gruebling.navi.core.database.NaviDatabase
 import dev.gruebling.navi.core.model.AlbumId
 import dev.gruebling.navi.core.model.SongId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -29,9 +30,9 @@ class FavoritesRepositoryTest {
     fun setUp() = runTest {
         server = FakeSubsonicServer()
         db = inMemoryDatabase()
-        repo = FavoritesRepository(server.api, db, db.songDao(), db.albumDao(), db.artistDao(), FakeClock())
+        repo = FavoritesRepository(server.api, db, db.songDao(), db.albumDao(), db.artistDao(), FakeClock(), Dispatchers.Unconfined)
         server.on("getAlbum", ok(""""album":${album("al1", songs = listOf(song("s1"), song("s2")))}"""))
-        AlbumRepository(server.api, db.albumDao(), db.songDao(), FakeClock(), db).refreshAlbum(AlbumId("al1")).getOrThrow()
+        AlbumRepository(server.api, db.albumDao(), db.songDao(), FakeClock(), db, Dispatchers.Unconfined).refreshAlbum(AlbumId("al1")).getOrThrow()
     }
 
     @After

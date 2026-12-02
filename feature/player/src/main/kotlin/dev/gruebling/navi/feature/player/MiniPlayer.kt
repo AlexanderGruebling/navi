@@ -47,7 +47,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.gruebling.navi.core.ui.component.MonoLabel
 import dev.gruebling.navi.core.ui.image.CoverArt
 import dev.gruebling.navi.core.ui.theme.NaviColors
@@ -67,12 +70,17 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, viewModel: P
     // Progress lives in its own state and is only read inside the indicator's draw lambda:
     // ticking it redraws the bar, it never recomposes the mini player.
     val progress = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(current?.songId, state.isPlaying, state.durationMs) {
-        while (true) {
-            val duration = state.durationMs
-            progress.floatValue = if (duration > 0) (viewModel.positionMs().toFloat() / duration).coerceIn(0f, 1f) else 0f
-            if (!state.isPlaying) break
-            delay(250)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(current?.songId, state.isPlaying, state.durationMs, lifecycle) {
+        // Only while visible: in the background the state isn't collected, so isPlaying would stay stale and
+        // the loop would wake the main thread for the whole listening session.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val duration = state.durationMs
+                progress.floatValue = if (duration > 0) (viewModel.positionMs().toFloat() / duration).coerceIn(0f, 1f) else 0f
+                if (!state.isPlaying) break
+                delay(250)
+            }
         }
     }
 
