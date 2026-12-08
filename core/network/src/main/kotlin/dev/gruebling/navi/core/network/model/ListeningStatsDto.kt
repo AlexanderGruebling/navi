@@ -29,6 +29,8 @@ data class StatsPeriodDto(
     @SerialName("top_artists") val topArtists: List<StatsArtistDto> = emptyList(),
     /** Plays per hour of day, 24 entries. */
     val hours: List<Int> = emptyList(),
+    /** Plays per weekday (Monday first) and hour, 7 x 24; missing on older servers. */
+    @SerialName("week_hours") val weekHours: List<List<Int>>? = null,
 )
 
 @Serializable

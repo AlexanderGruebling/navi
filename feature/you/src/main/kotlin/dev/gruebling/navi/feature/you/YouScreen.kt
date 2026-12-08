@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +49,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,6 +68,9 @@ import dev.gruebling.navi.core.ui.image.CoverArt
 import dev.gruebling.navi.core.ui.theme.NaviColors
 import dev.gruebling.navi.core.ui.theme.NaviType
 import java.text.NumberFormat
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 import dev.gruebling.navi.core.ui.R as UiR
 
 @Composable
@@ -134,14 +141,16 @@ private fun LazyListScope.periodSections(
     onOpenArtist: (String) -> Unit,
 ) {
     item(key = "hero-${period.kind}") { Hero(period) }
-    item(key = "clock-header") {
-        val peak = period.peakHour
-        SectionHeader(
-            stringResource(R.string.you_clock),
-            label = peak?.let { stringResource(R.string.you_clock_peak, "%02d:00".format(it)) },
-        )
+    period.weekHours?.let { week ->
+        val peak = period.peakSlot
+        item(key = "clock-header") {
+            SectionHeader(
+                stringResource(R.string.you_clock),
+                label = peak?.let { (day, hour) -> stringResource(R.string.you_clock_peak, slotLabel(day, hour)) },
+            )
+        }
+        item(key = "clock-${period.kind}") { ListeningClock(week, peak) }
     }
-    item(key = "clock-${period.kind}") { ListeningClock(period.hours, period.peakHour) }
     item(key = "songs-header") {
         Row(
             Modifier.fillMaxWidth().padding(start = ScreenPadding, end = ScreenPadding, top = 24.dp, bottom = 12.dp),
@@ -268,38 +277,46 @@ private fun grouped(number: String): AnnotatedString = buildAnnotatedString {
 }
 
 /**
- * Plays per hour as a dot matrix: one column per hour, [ROWS] dots tall, lit from the bottom in proportion to the
- * busiest hour. The peak hour is drawn in the accent color.
+ * Plays per weekday and hour as a dot grid: one row per weekday (Monday first), one column per hour. A dot's radius
+ * follows its plays relative to the busiest slot, which is drawn in the accent color; empty slots stay small and dim.
  */
 @Composable
-private fun ListeningClock(hours: List<Int>, peak: Int?) {
+private fun ListeningClock(week: List<List<Int>>, peak: Pair<Int, Int>?) {
     val accent = MaterialTheme.colorScheme.primary
-    val max = (hours.maxOrNull() ?: 0).coerceAtLeast(1)
-    val description = stringResource(R.string.you_clock_description, peak?.let { "%02d:00".format(it) } ?: "–")
+    val max = week.maxOf { it.max() }.coerceAtLeast(1)
+    val description = peak?.let { (day, hour) ->
+        stringResource(R.string.you_clock_description, dayName(day, TextStyle.FULL), "%02d:00".format(hour))
+    }
+    val dayLabels = remember { List(7) { dayName(it, TextStyle.NARROW) } }
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = NaviColors.TextTertiary)
     Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) {
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(96.dp)
-                .semantics { contentDescription = description },
+                .aspectRatio((DAY_GUTTER_SLOTS + 24f) / 7f)
+                .semantics { description?.let { contentDescription = it } },
         ) {
-            val step = size.width / 24f
-            val rowStep = size.height / ROWS
-            val r = minOf(step, rowStep) * 0.32f
-            for (h in 0 until 24) {
-                val lit = if (hours[h] == 0) 0 else ((hours[h] * ROWS + max - 1) / max).coerceIn(1, ROWS)
-                for (row in 0 until ROWS) {
-                    val on = row < lit
-                    val color = when {
-                        !on -> NaviColors.Surface3
-                        h == peak -> accent
-                        else -> NaviColors.White
+            val step = size.width / (DAY_GUTTER_SLOTS + 24f)
+            val left = step * DAY_GUTTER_SLOTS
+            for (day in 0 until 7) {
+                val cy = step * (day + 0.5f)
+                val label = measurer.measure(dayLabels[day], labelStyle)
+                drawText(label, topLeft = Offset(0f, cy - label.size.height / 2f))
+                for (hour in 0 until 24) {
+                    val plays = week[day][hour]
+                    val center = Offset(left + step * (hour + 0.5f), cy)
+                    if (plays == 0) {
+                        drawCircle(NaviColors.Surface3, step * 0.12f, center)
+                    } else {
+                        // Radius grows with plays, from 0.16 (one play) to 0.44 (busiest slot) of a cell.
+                        val r = step * (0.16f + 0.28f * plays / max)
+                        drawCircle(if (peak == day to hour) accent else NaviColors.White, r, center)
                     }
-                    drawCircle(color, r, Offset(step * (h + 0.5f), size.height - rowStep * (row + 0.5f)))
                 }
             }
         }
-        // Each label centred under its hour's column (the canvas puts column h at (h + 0.5) / 24 of the width).
+        // Each label centred under its hour's column, past the weekday gutter.
         Layout(
             content = {
                 for (h in LABELLED_HOURS) MonoLabel("%02d".format(h), color = NaviColors.TextTertiary)
@@ -307,16 +324,23 @@ private fun ListeningClock(hours: List<Int>, peak: Int?) {
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         ) { measurables, constraints ->
             val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0)) }
-            val step = constraints.maxWidth / 24f
+            val step = constraints.maxWidth / (DAY_GUTTER_SLOTS + 24f)
             layout(constraints.maxWidth, placeables.maxOf { it.height }) {
                 placeables.forEachIndexed { i, p ->
-                    val x = (step * (LABELLED_HOURS[i] + 0.5f) - p.width / 2f).toInt()
+                    val x = (step * (DAY_GUTTER_SLOTS + LABELLED_HOURS[i] + 0.5f) - p.width / 2f).toInt()
                     p.placeRelative(x.coerceIn(0, constraints.maxWidth - p.width), 0)
                 }
             }
         }
     }
 }
+
+/** "Wed 10:00" for the header label. */
+private fun slotLabel(day: Int, hour: Int) = "${dayName(day, TextStyle.SHORT)} %02d:00".format(hour)
+
+/** Weekday name, 0 = Monday, in the device language. */
+private fun dayName(day: Int, style: TextStyle): String =
+    DayOfWeek.of(day + 1).getDisplayName(style, Locale.getDefault())
 
 @Composable
 private fun SongRow(rank: Int, song: StatsSong, busy: Boolean, onClick: () -> Unit) {
@@ -422,7 +446,8 @@ private fun Note(text: String) {
     )
 }
 
-private const val ROWS = 8
+/** Width of the weekday label column, in grid cells. */
+private const val DAY_GUTTER_SLOTS = 1.5f
 private val LABELLED_HOURS = intArrayOf(0, 6, 12, 18)
 private const val TOP_SONGS = 10
 private const val TOP_ARTISTS = 5

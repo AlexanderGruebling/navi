@@ -124,6 +124,9 @@ internal fun ListeningStatsDto.toDomain(base: String) = ListeningStats(
                 StatsArtist(it.id?.let(::ArtistId), it.name, it.plays, it.minutes, it.songs, it.topSong)
             },
             hours = List(24) { h -> p.hours.getOrElse(h) { 0 } },
+            weekHours = p.weekHours?.takeIf { it.isNotEmpty() }?.let { week ->
+                List(7) { d -> List(24) { h -> week.getOrNull(d)?.getOrNull(h) ?: 0 } }
+            },
         )
     },
     wrappedUrl = wrapped?.let { "$base/${it.trimStart('/')}" },
