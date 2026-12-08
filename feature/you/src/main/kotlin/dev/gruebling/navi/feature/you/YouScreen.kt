@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -277,8 +279,9 @@ private fun grouped(number: String): AnnotatedString = buildAnnotatedString {
 }
 
 /**
- * Plays per weekday and hour as a dot grid: one row per weekday (Monday first), one column per hour. A dot's radius
- * follows its plays relative to the busiest slot, which is drawn in the accent color; empty slots stay small and dim.
+ * Plays per weekday and hour as a dot grid: one row per weekday (Monday first), one column per hour. A dot's shade
+ * runs from dim grey to white with its plays relative to the busiest slot, which is drawn in the accent color; empty
+ * slots stay in the surface grey.
  */
 @Composable
 private fun ListeningClock(week: List<List<Int>>, peak: Pair<Int, Int>?) {
@@ -305,14 +308,13 @@ private fun ListeningClock(week: List<List<Int>>, peak: Pair<Int, Int>?) {
                 drawText(label, topLeft = Offset(0f, cy - label.size.height / 2f))
                 for (hour in 0 until 24) {
                     val plays = week[day][hour]
-                    val center = Offset(left + step * (hour + 0.5f), cy)
-                    if (plays == 0) {
-                        drawCircle(NaviColors.Surface3, step * 0.12f, center)
-                    } else {
-                        // Radius grows with plays, from 0.16 (one play) to 0.44 (busiest slot) of a cell.
-                        val r = step * (0.16f + 0.28f * plays / max)
-                        drawCircle(if (peak == day to hour) accent else NaviColors.White, r, center)
+                    val color = when {
+                        plays == 0 -> NaviColors.Surface3
+                        peak == day to hour -> accent
+                        // From a dim grey (one play) to white (as many plays as the busiest slot).
+                        else -> lerp(DIM_DOT, NaviColors.White, plays / max.toFloat())
                     }
+                    drawCircle(color, step * 0.32f, Offset(left + step * (hour + 0.5f), cy))
                 }
             }
         }
@@ -448,6 +450,9 @@ private fun Note(text: String) {
 
 /** Width of the weekday label column, in grid cells. */
 private const val DAY_GUTTER_SLOTS = 1.5f
+
+/** Listening clock shade for a single play: clearly brighter than an empty slot (Surface3). */
+private val DIM_DOT = Color(0xFF555555)
 private val LABELLED_HOURS = intArrayOf(0, 6, 12, 18)
 private const val TOP_SONGS = 10
 private const val TOP_ARTISTS = 5
