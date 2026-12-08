@@ -14,6 +14,8 @@ data class ListeningStatsDto(
     val wrapped: String? = null,
     /** Weekly Discovery scorecard (since 2026-12-08); null without Weekly Discovery weeks. */
     val discovery: DiscoveryDto? = null,
+    /** Habits per weekday slot for Home's "Around now" card; null when the server has no history for the user. */
+    @SerialName("around_now") val aroundNow: AroundNowDto? = null,
 )
 
 @Serializable
@@ -55,6 +57,48 @@ data class DiscoveryKeeperDto(
     val week: String = "",
     val plays: Int = 0,
     val why: List<String> = emptyList(),
+)
+
+@Serializable
+data class AroundNowDto(
+    /** 21 entries: Monday morning first, then afternoon and evening, then Tuesday… */
+    val slots: List<AroundSlotDto> = emptyList(),
+)
+
+@Serializable
+data class AroundSlotDto(
+    /** 0 = Monday. */
+    val day: Int,
+    /** "morning" (06–12), "afternoon" (12–17) or "evening" (17–06). */
+    val part: String,
+    val pick: AroundItemDto? = null,
+    val also: List<AroundItemDto> = emptyList(),
+)
+
+@Serializable
+data class AroundItemDto(
+    /** "playlist" or "artist". */
+    val kind: String,
+    /** Navidrome playlist or artist id. */
+    val id: String,
+    val name: String = "",
+    /** Weeks with a play in this slot, of [weeks] weeks with any play in it. */
+    val hits: Int = 0,
+    val weeks: Int = 0,
+    /** The slot's last weeks with plays, oldest first: 1 = played this. */
+    val pattern: List<Int> = emptyList(),
+    val plays: Int = 0,
+    /** A real habit; false = only played in this slot last week. */
+    val habit: Boolean = false,
+    @SerialName("last_week") val lastWeek: Boolean = false,
+    /** The user's go-to playlist (the top habit in most slots). */
+    @SerialName("go_to") val goTo: Boolean = false,
+    /** Playlists: number of songs. */
+    val songs: Int? = null,
+    /** Artists: the album played most in this slot. */
+    val album: String? = null,
+    /** Artists: what to play, the slot's songs first. */
+    @SerialName("song_ids") val songIds: List<String> = emptyList(),
 )
 
 @Serializable

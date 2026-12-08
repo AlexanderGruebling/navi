@@ -7,22 +7,29 @@ import dev.gruebling.navi.core.data.util.suspendRunCatching
 import dev.gruebling.navi.core.database.dao.SongDao
 import dev.gruebling.navi.core.datastore.ListeningStatsStore
 import dev.gruebling.navi.core.model.AlbumId
+import dev.gruebling.navi.core.model.AroundItem
+import dev.gruebling.navi.core.model.AroundSlot
+import dev.gruebling.navi.core.model.AroundTarget
 import dev.gruebling.navi.core.model.ArtistId
+import dev.gruebling.navi.core.model.DayPart
 import dev.gruebling.navi.core.model.Discovery
 import dev.gruebling.navi.core.model.DiscoveryKeeper
 import dev.gruebling.navi.core.model.DiscoverySource
 import dev.gruebling.navi.core.model.DiscoveryWeek
 import dev.gruebling.navi.core.model.ListeningStats
+import dev.gruebling.navi.core.model.PlaylistId
 import dev.gruebling.navi.core.model.Song
 import dev.gruebling.navi.core.model.SongId
 import dev.gruebling.navi.core.model.StatsArtist
 import dev.gruebling.navi.core.model.StatsPeriod
 import dev.gruebling.navi.core.model.StatsPeriodKind
 import dev.gruebling.navi.core.model.StatsSong
+import dev.gruebling.navi.core.model.WeekSlot
 import dev.gruebling.navi.core.network.CredentialsSource
 import dev.gruebling.navi.core.network.ListeningStatsApi
 import dev.gruebling.navi.core.network.NotLoggedInException
 import dev.gruebling.navi.core.network.SubsonicApi
+import dev.gruebling.navi.core.network.model.AroundItemDto
 import dev.gruebling.navi.core.network.model.DiscoveryDto
 import dev.gruebling.navi.core.network.model.ListeningStatsDto
 import dev.gruebling.navi.core.network.ok
@@ -133,6 +140,11 @@ internal fun ListeningStatsDto.toDomain(base: String) = ListeningStats(
     },
     wrappedUrl = wrapped?.let { "$base/${it.trimStart('/')}" },
     discovery = discovery?.toDomain()?.takeIf { it.weeks.isNotEmpty() },
+    aroundNow = aroundNow?.slots.orEmpty().mapNotNull { s ->
+        val part = DayPart.of(s.part) ?: return@mapNotNull null
+        if (s.day !in 0..6) return@mapNotNull null
+        AroundSlot(WeekSlot(s.day + 1, part), s.pick?.toDomain(), s.also.mapNotNull { it.toDomain() })
+    },
 )
 
 internal fun DiscoveryDto.toDomain() = Discovery(
@@ -147,3 +159,12 @@ internal fun DiscoveryDto.toDomain() = Discovery(
         )
     },
 )
+
+private fun AroundItemDto.toDomain(): AroundItem? {
+    val target = when (kind) {
+        "playlist" -> AroundTarget.OfPlaylist(PlaylistId(id), songs ?: 0)
+        "artist" -> AroundTarget.OfArtist(ArtistId(id), album?.ifBlank { null }, songIds.map(::SongId))
+        else -> return null
+    }
+    return AroundItem(target, name, hits, weeks, pattern.map { it != 0 }, habit, lastWeek, goTo)
+}

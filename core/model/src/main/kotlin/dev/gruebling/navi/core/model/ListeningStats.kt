@@ -10,6 +10,8 @@ data class ListeningStats(
     val wrappedUrl: String?,
     /** Weekly Discovery scorecard; null when the user has no Weekly Discovery weeks (or an older server). */
     val discovery: Discovery? = null,
+    /** Home's "Around now" habits; empty when the server sent none. */
+    val aroundNow: List<AroundSlot> = emptyList(),
 ) {
     fun period(kind: StatsPeriodKind): StatsPeriod? = periods.firstOrNull { it.kind == kind }
 }
@@ -105,4 +107,65 @@ data class DiscoveryKeeper(
     val week: String,
     /** "loved", "playlist", "after_week", "repeat". */
     val why: List<String>,
+)
+
+/** Part of the day for "Around now". Plays before 06:00 belong to the evening before. */
+enum class DayPart(val key: String) {
+    Morning("morning"),
+    Afternoon("afternoon"),
+    Evening("evening"),
+    ;
+
+    companion object {
+        fun of(key: String): DayPart? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** One of the week's 21 slots, e.g. Tuesday evening. [dayOfWeek] uses ISO numbering: 1 = Monday … 7 = Sunday. */
+data class WeekSlot(val dayOfWeek: Int, val part: DayPart) {
+    companion object {
+        /** The slot a local time falls into: 06–12 morning, 12–17 afternoon, 17–06 evening (after midnight = the day before). */
+        fun at(time: java.time.LocalDateTime): WeekSlot {
+            val day = if (time.hour < 6) time.minusDays(1) else time
+            val part = when (time.hour) {
+                in 6..11 -> DayPart.Morning
+                in 12..16 -> DayPart.Afternoon
+                else -> DayPart.Evening
+            }
+            return WeekSlot(day.dayOfWeek.value, part)
+        }
+
+        /** When the slot after [time]'s slot starts. */
+        fun nextChange(time: java.time.LocalDateTime): java.time.LocalDateTime {
+            val date = time.toLocalDate()
+            val boundary = listOf(6, 12, 17).firstOrNull { it > time.hour }
+            return if (boundary != null) date.atTime(boundary, 0) else date.plusDays(1).atTime(6, 0)
+        }
+    }
+}
+
+/** What the user usually plays in [slot]: [pick] is the big one (null = nothing yet, the card stays hidden). */
+data class AroundSlot(
+    val slot: WeekSlot,
+    val pick: AroundItem?,
+    val also: List<AroundItem>,
+)
+
+sealed interface AroundTarget {
+    data class OfPlaylist(val id: PlaylistId, val songCount: Int) : AroundTarget
+
+    data class OfArtist(val id: ArtistId, val album: String?, val songs: List<SongId>) : AroundTarget
+}
+
+data class AroundItem(
+    val target: AroundTarget,
+    val name: String,
+    /** Weeks with a play in this slot, of [weeks] weeks with any play in it. */
+    val hits: Int,
+    val weeks: Int,
+    /** The slot's last few weeks with plays, oldest first: true = played this. */
+    val pattern: List<Boolean>,
+    val habit: Boolean,
+    val lastWeek: Boolean,
+    val goTo: Boolean,
 )
