@@ -8,12 +8,16 @@ import dev.gruebling.navi.core.data.testing.FakeSubsonicServer.Companion.song
 import dev.gruebling.navi.core.data.testing.inMemoryDatabase
 import dev.gruebling.navi.core.database.NaviDatabase
 import dev.gruebling.navi.core.datastore.ListeningStatsStore
+import dev.gruebling.navi.core.model.AroundTarget
 import dev.gruebling.navi.core.model.ArtistId
+import dev.gruebling.navi.core.model.DayPart
 import dev.gruebling.navi.core.model.JourneyShape
 import dev.gruebling.navi.core.model.JourneySource
+import dev.gruebling.navi.core.model.PlaylistId
 import dev.gruebling.navi.core.model.ServerCredentials
 import dev.gruebling.navi.core.model.SongId
 import dev.gruebling.navi.core.model.StatsPeriodKind
+import dev.gruebling.navi.core.model.WeekSlot
 import dev.gruebling.navi.core.network.ListeningStatsApi
 import dev.gruebling.navi.core.network.SubsonicClientFactory
 import kotlinx.coroutines.CoroutineScope
@@ -73,7 +77,17 @@ class ListeningStatsRepositoryTest {
                           {"id":null,"name":"Unknown","plays":1}]},
           {"key":"week","plays":3},
           {"key":"year","from":"2026-01-01","to":"2026-11-30","plays":954,"minutes":2989,"hours":[1,2]}
-        ]}"""
+        ],
+        "around_now":{"window_weeks":10,"go_to":{"kind":"playlist","name":"FM4 Charts","id":"pl4"},"slots":[
+          {"day":1,"part":"evening","weeks":5,
+           "pick":{"kind":"playlist","id":"plw","name":"Weekly Discovery","hits":3,"weeks":5,"pattern":[0,0,1,1,1],
+                   "plays":32,"habit":true,"last_week":true,"go_to":false,"songs":25},
+           "also":[{"kind":"artist","id":"arb","name":"BIBIZA","hits":2,"weeks":5,"pattern":[0,1,0,0,1],"habit":true,
+                    "album":"bis einer weint","song_ids":["s1","s2"]},
+                   {"kind":"album","id":"x"}]},
+          {"day":9,"part":"evening","pick":null},
+          {"day":2,"part":"night","pick":null}
+        ]}}"""
 
     @Before
     fun setUp() {
@@ -120,6 +134,21 @@ class ListeningStatsRepositoryTest {
         assertEquals(24, stats.period(StatsPeriodKind.Year)!!.hours.size)
         assertEquals("$statsBase/2026/", stats.wrappedUrl)
         assertEquals(stats, repo.stats.value)
+    }
+
+    @Test
+    fun `around now maps slots and skips what it doesn't know`() = runTest {
+        store.setSiteUrl(statsBase)
+        val around = repo.refresh().getOrThrow().aroundNow
+
+        assertEquals(listOf(WeekSlot(2, DayPart.Evening)), around.map { it.slot })
+        val pick = around.single().pick!!
+        assertEquals(AroundTarget.OfPlaylist(PlaylistId("plw"), 25), pick.target)
+        assertEquals(listOf(false, false, true, true, true), pick.pattern)
+        assertTrue(pick.habit && pick.lastWeek)
+        val artist = around.single().also.single()
+        assertEquals(AroundTarget.OfArtist(ArtistId("arb"), "bis einer weint", listOf(SongId("s1"), SongId("s2"))), artist.target)
+        assertFalse(artist.lastWeek)
     }
 
     @Test

@@ -27,4 +27,30 @@
         <item quantity="other">%d ungesehen</item>
     </plurals>
     <string name="home_new_releases_unseen_dot">Ungesehen</string>
+    <string name="around_title">Um diese Zeit</string>
+    <string name="around_slot">%1$s%2$s</string>
+    <string name="around_part_morning">vormittag</string>
+    <string name="around_part_afternoon">nachmittag</string>
+    <string name="around_part_evening">abend</string>
+    <string name="around_part_mornings">vormittagen</string>
+    <string name="around_part_afternoons">nachmittagen</string>
+    <string name="around_part_evenings">abenden</string>
+    <string name="around_kind_playlist">Playlist</string>
+    <string name="around_kind_artist">Künstler</string>
+    <string name="around_kind_go_to">Playlist · dein Standard</string>
+    <plurals name="around_songs">
+        <item quantity="one">%d Song</item>
+        <item quantity="other">%d Songs</item>
+    </plurals>
+    <string name="around_artist_queue">Zuerst deine %1$s-Songs</string>
+    <string name="around_cd_play">%1$s abspielen</string>
+    <string name="around_count">%1$d deiner letzten %2$d</string>
+    <string name="around_reason_playlist">Gespielt an %1$s %2$s.</string>
+    <string name="around_reason_artist">Wieder gehört an %1$s %2$s.</string>
+    <string name="around_reason_go_to">An den meisten Tagen dein Standard, und an %1$s %2$s.</string>
+    <string name="around_sub_go_to">Playlist · dein Standard</string>
+    <string name="around_sub_playlist">Playlist · %1$s</string>
+    <string name="around_sub_artist_album">Künstler · %1$s</string>
+    <string name="around_meta_days">%1$d %2$se</string>
+    <string name="around_meta_last_week">Letzte Woche</string>
 </resources>

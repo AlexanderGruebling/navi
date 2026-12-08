@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gruebling.navi.core.model.AlbumListType
+import dev.gruebling.navi.core.model.AroundItem
+import dev.gruebling.navi.core.model.AroundTarget
 import dev.gruebling.navi.core.model.NewRelease
 import dev.gruebling.navi.core.model.Playlist
 import dev.gruebling.navi.core.model.PlaylistGroup
@@ -75,6 +77,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenNewReleases: () -> Unit,
     onOpenRelease: (String) -> Unit,
+    onOpenArtist: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -88,6 +91,13 @@ fun HomeScreen(
         onOpenAlbum = onOpenAlbum,
         onOpenSettings = onOpenSettings,
         onOpenNewReleases = onOpenNewReleases,
+        onPlayAround = viewModel::playAround,
+        onOpenAround = { item ->
+            when (val target = item.target) {
+                is AroundTarget.OfPlaylist -> onOpenPlaylist(target.id.value)
+                is AroundTarget.OfArtist -> onOpenArtist(target.id.value)
+            }
+        },
         onOpenRelease = { release ->
             // In the library by now: straight to the real album.
             val albumId = release.libraryAlbumId
@@ -105,6 +115,8 @@ internal fun HomeContent(
     onOpenAlbum: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenNewReleases: () -> Unit = {},
+    onPlayAround: (AroundItem) -> Unit = {},
+    onOpenAround: (AroundItem) -> Unit = {},
     onOpenRelease: (NewRelease) -> Unit = {},
 ) {
     PullToRefreshBox(
@@ -127,6 +139,11 @@ internal fun HomeContent(
                         color = NaviColors.TextSecondary,
                         modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
                     )
+                }
+            }
+            state.aroundNow?.let { card ->
+                item(key = "around-now", contentType = "aroundNow") {
+                    AroundNowSection(card, onPlay = onPlayAround, onOpen = onOpenAround)
                 }
             }
             if (state.isLoadingFirstTime) {
