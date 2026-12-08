@@ -98,9 +98,9 @@ fun ArtistScreen(
 }
 
 /**
- * Artist page: round image, name, album count, favorite + red "shuffle all", then the user's journey with the artist
- * (from the homelab's play history), top songs, the albums (oldest first), the biography and similar artists. Top
- * songs are the user's own most played once the journey tells its full story, else Last.fm's; Last.fm data (top
+ * Artist page: round image, name, album count, favorite + red "shuffle all", then top songs, the albums (oldest
+ * first), the user's journey with the artist (from the homelab's play history), the biography and similar artists.
+ * Top songs are the user's own most played once the journey tells its full story, else Last.fm's; Last.fm data (top
  * songs, biography, similar artists) is left out when the server has none.
  */
 @Composable
@@ -188,11 +188,6 @@ private fun ArtistContent(
                 }
             }
             val journey = state.journey
-            if (journey != null) {
-                item(key = "journey", span = { GridItemSpan(maxLineSpan) }, contentType = "journey") {
-                    if (journey.hasStory) JourneySection(journey) else JourneyCompact(journey)
-                }
-            }
             if (journey != null && journey.hasStory && journey.topSongs.isNotEmpty()) {
                 item(key = "journey-top", span = { GridItemSpan(maxLineSpan) }, contentType = "top") {
                     JourneyTopSongs(journey, state.startingJourney, state.currentSongId, onPlayJourney)
@@ -224,6 +219,12 @@ private fun ArtistContent(
                     fillWidth = true,
                     subtitleLines = 1,
                 )
+            }
+            // The story sits below the music: top songs and albums stay first on the page.
+            if (journey != null) {
+                item(key = "journey", span = { GridItemSpan(maxLineSpan) }, contentType = "journey") {
+                    if (journey.hasStory) JourneySection(journey) else JourneyCompact(journey)
+                }
             }
             state.biography?.let { bio ->
                 item(key = "about", span = { GridItemSpan(maxLineSpan) }, contentType = "about") {
