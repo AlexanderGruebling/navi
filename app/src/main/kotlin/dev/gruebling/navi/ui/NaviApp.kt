@@ -144,6 +144,7 @@ fun NaviApp(appState: NaviAppState = rememberNaviAppState()) {
                         onOpenSettings = { appState.navigate(SettingsRoute) },
                         onOpenNewReleases = { appState.navigate(NewReleasesRoute) },
                         onOpenRelease = { appState.navigate(NewReleaseRoute(it)) },
+                        onOpenArtist = { appState.navigate(ArtistRoute(it)) },
                     )
                 }
                 entry<NewReleasesRoute> {
