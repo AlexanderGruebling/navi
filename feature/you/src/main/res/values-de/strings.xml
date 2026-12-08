@@ -10,7 +10,7 @@
     <string name="you_days">Tage</string>
     <string name="you_clock">Hörzeiten</string>
     <string name="you_clock_peak">Meist %1$s</string>
-    <string name="you_clock_description">Wiedergaben pro Tagesstunde, am meisten um %1$s</string>
+    <string name="you_clock_description">Wiedergaben nach Wochentag und Uhrzeit, am meisten am %1$s um %2$s</string>
     <string name="you_top_songs">Top-Songs</string>
     <string name="you_top_artists">Top-Künstler</string>
     <string name="you_play_all">Top-Songs abspielen</string>

@@ -11,11 +11,17 @@ import dev.gruebling.navi.core.model.AroundItem
 import dev.gruebling.navi.core.model.AroundSlot
 import dev.gruebling.navi.core.model.AroundTarget
 import dev.gruebling.navi.core.model.ArtistId
+import dev.gruebling.navi.core.model.ArtistJourney
 import dev.gruebling.navi.core.model.DayPart
 import dev.gruebling.navi.core.model.Discovery
 import dev.gruebling.navi.core.model.DiscoveryKeeper
 import dev.gruebling.navi.core.model.DiscoverySource
 import dev.gruebling.navi.core.model.DiscoveryWeek
+import dev.gruebling.navi.core.model.JourneyEvent
+import dev.gruebling.navi.core.model.JourneyShape
+import dev.gruebling.navi.core.model.JourneySong
+import dev.gruebling.navi.core.model.JourneySource
+import dev.gruebling.navi.core.model.JourneyStart
 import dev.gruebling.navi.core.model.ListeningStats
 import dev.gruebling.navi.core.model.PlaylistId
 import dev.gruebling.navi.core.model.Song
@@ -30,10 +36,13 @@ import dev.gruebling.navi.core.network.ListeningStatsApi
 import dev.gruebling.navi.core.network.NotLoggedInException
 import dev.gruebling.navi.core.network.SubsonicApi
 import dev.gruebling.navi.core.network.model.AroundItemDto
+import dev.gruebling.navi.core.network.model.ArtistJourneyDto
+import dev.gruebling.navi.core.network.model.ArtistJourneysDto
 import dev.gruebling.navi.core.network.model.DiscoveryDto
 import dev.gruebling.navi.core.network.model.ListeningStatsDto
 import dev.gruebling.navi.core.network.ok
 import java.net.URLEncoder
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
@@ -46,8 +55,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /**
  * The "You" tab's listening stats. The homelab computes them from Navidrome's play history (`wrapped --app`, hourly)
@@ -61,6 +75,7 @@ class ListeningStatsRepository @Inject constructor(
     private val songDao: SongDao,
     private val store: ListeningStatsStore,
     private val credentials: CredentialsSource,
+    private val clock: Clock,
 ) : AccountCache {
     /** False when the user cleared the stats URL: the "You" tab is hidden then. */
     val enabled: Flow<Boolean> = store.siteUrl.map { it.isNotBlank() }.distinctUntilChanged()
@@ -74,12 +89,42 @@ class ListeningStatsRepository @Inject constructor(
 
     /** Downloads the logged-in user's stats. Failures keep the last answer. */
     suspend fun refresh(): Result<ListeningStats> = suspendRunCatching {
+        val (base, user) = site()
+        val dto = api.stats("$base/app/${encoded(user)}.json")
+        dto.toDomain(base).also { latest.value = it }
+    }
+
+    private val journeyLock = Mutex()
+    private var journeys: Journeys? = null
+
+    private class Journeys(val user: String, val fetched: Instant, val byArtist: Map<String, ArtistJourney>)
+
+    /**
+     * The user's journey with [artist] for its page; null when the user never played it. The server file holds
+     * every played artist, so it is downloaded once and reused for [JOURNEYS_MAX_AGE]; a failed download falls
+     * back to the last one.
+     */
+    suspend fun journey(artist: ArtistId): Result<ArtistJourney?> = suspendRunCatching {
+        journeyLock.withLock {
+            val (base, user) = site()
+            val cached = journeys?.takeIf { it.user == user }
+            if (cached == null || clock.now() - cached.fetched > JOURNEYS_MAX_AGE) {
+                runCatching { api.artists("$base/app/${encoded(user)}-artists.json").toDomain() }
+                    .onSuccess { journeys = Journeys(user, clock.now(), it) }
+                    .onFailure { if (cached == null) throw it }
+            }
+            journeys?.byArtist?.get(artist.value)
+        }
+    }
+
+    private suspend fun site(): Pair<String, String> {
         val base = store.siteUrl.first().trimEnd('/')
         check(base.isNotBlank()) { "Listening stats are turned off" }
         val user = credentials.current()?.username ?: throw NotLoggedInException()
-        val dto = api.stats("$base/app/${URLEncoder.encode(user, "UTF-8").replace("+", "%20")}.json")
-        dto.toDomain(base).also { latest.value = it }
+        return base to user
     }
+
+    private fun encoded(user: String) = URLEncoder.encode(user, "UTF-8").replace("+", "%20")
 
     /**
      * Playable songs for stats entries, in the given order: from the song cache where possible, the rest from the
@@ -103,15 +148,18 @@ class ListeningStatsRepository @Inject constructor(
     suspend fun setSiteUrl(url: String) {
         store.setSiteUrl(url)
         latest.value = null
+        journeyLock.withLock { journeys = null }
     }
 
     /** Logout: the next account must not see this one's stats. */
     override suspend fun clear() {
         latest.value = null
+        journeyLock.withLock { journeys = null }
     }
 
     private companion object {
         const val FETCH_PARALLELISM = 6
+        val JOURNEYS_MAX_AGE = 30.minutes
     }
 }
 
@@ -136,6 +184,9 @@ internal fun ListeningStatsDto.toDomain(base: String) = ListeningStats(
                 StatsArtist(it.id?.let(::ArtistId), it.name, it.plays, it.minutes, it.songs, it.topSong)
             },
             hours = List(24) { h -> p.hours.getOrElse(h) { 0 } },
+            weekHours = p.weekHours?.takeIf { it.isNotEmpty() }?.let { week ->
+                List(7) { d -> List(24) { h -> week.getOrNull(d)?.getOrNull(h) ?: 0 } }
+            },
         )
     },
     wrappedUrl = wrapped?.let { "$base/${it.trimStart('/')}" },
@@ -159,6 +210,53 @@ internal fun DiscoveryDto.toDomain() = Discovery(
         )
     },
 )
+
+/** Entries with dates the app can't read are left out rather than failing the whole file. */
+internal fun ArtistJourneysDto.toDomain(): Map<String, ArtistJourney> =
+    artists.mapNotNull { (id, a) -> runCatching { id to a.toDomain() }.getOrNull() }.toMap()
+
+private fun ArtistJourneyDto.toDomain(): ArtistJourney {
+    val first = requireNotNull(first)
+    return ArtistJourney(
+        name = name,
+        plays = plays,
+        minutes = minutes,
+        start = JourneyStart(
+            source = when (first.source) {
+                "before_history" -> JourneySource.BeforeHistory
+                "weekly_discovery" -> JourneySource.WeeklyDiscovery
+                "fm4" -> JourneySource.Fm4
+                "getit" -> JourneySource.GetIt
+                else -> JourneySource.Library
+            },
+            date = LocalDate.parse(first.date),
+            songId = SongId(first.songId),
+            title = first.title,
+            album = first.album,
+            week = first.week?.let(LocalDate::parse),
+            requested = first.requested?.let(LocalDate::parse),
+        ),
+        event = event?.takeIf { it.kind == "getit" }?.let {
+            JourneyEvent(it.album, it.albumId?.let(::AlbumId), LocalDate.parse(it.date))
+        },
+        weekStart = LocalDate.parse(weekStart),
+        weeks = weeks,
+        shape = when (shape) {
+            "recent_binge" -> JourneyShape.RecentBinge
+            "faded" -> JourneyShape.Faded
+            "steady" -> JourneyShape.Steady
+            "keeps_coming_back" -> JourneyShape.KeepsComingBack
+            else -> null
+        },
+        lastPlayed = LocalDate.parse(last),
+        rankMonth = rankMonth,
+        rankYear = rankYear,
+        songsHeard = songsHeard,
+        songsInLibrary = songsTotal,
+        loved = loved,
+        topSongs = topSongs.map { JourneySong(SongId(it.id), it.title, it.album, it.albumId?.let(::AlbumId), it.plays) },
+    )
+}
 
 private fun AroundItemDto.toDomain(): AroundItem? {
     val target = when (kind) {

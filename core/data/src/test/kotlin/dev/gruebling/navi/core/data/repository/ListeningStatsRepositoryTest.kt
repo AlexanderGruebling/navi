@@ -1,6 +1,7 @@
 package dev.gruebling.navi.core.data.repository
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.gruebling.navi.core.data.testing.FakeClock
 import dev.gruebling.navi.core.data.testing.FakeSubsonicServer
 import dev.gruebling.navi.core.data.testing.FakeSubsonicServer.Companion.ok
 import dev.gruebling.navi.core.data.testing.FakeSubsonicServer.Companion.song
@@ -10,6 +11,8 @@ import dev.gruebling.navi.core.datastore.ListeningStatsStore
 import dev.gruebling.navi.core.model.AroundTarget
 import dev.gruebling.navi.core.model.ArtistId
 import dev.gruebling.navi.core.model.DayPart
+import dev.gruebling.navi.core.model.JourneyShape
+import dev.gruebling.navi.core.model.JourneySource
 import dev.gruebling.navi.core.model.PlaylistId
 import dev.gruebling.navi.core.model.ServerCredentials
 import dev.gruebling.navi.core.model.SongId
@@ -34,6 +37,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import kotlin.time.Duration.Companion.minutes
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
@@ -47,11 +52,26 @@ class ListeningStatsRepositoryTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private var user = "sheet"
+    private val clock = FakeClock()
+
+    private val artistsJson = """{"version":1,"user":"sheet","history_start":"2026-04-24","artists":{
+        "ar1":{"name":"BIBIZA","plays":101,"minutes":263,
+          "first":{"date":"2026-07-04","song_id":"s9","title":"Guten Morgen","album":"Wiener Schickeria","album_id":"al1",
+                   "added":"2026-07-03","source":"library"},
+          "event":{"kind":"getit","album":"bis einer weint","album_id":"al2","date":"2026-12-08"},
+          "week_start":"2026-06-29","weeks":[9,0,6,35,39],"shape":"recent_binge","last":"2026-12-08",
+          "rank_month":1,"rank_year":1,"songs_heard":53,"songs_total":58,"loved":7,
+          "top_songs":[{"id":"s1","title":"Du Erinnerst Mich An Mich","album":"x","album_id":"al3","plays":8}],"future":1},
+        "ar2":{"name":"BEN plg","plays":4,"first":{"date":"2026-11-24","song_id":"s5","source":"weekly_discovery",
+          "week":"2026-11-24"},"week_start":"2026-11-23","weeks":[3,1,0],"shape":null,"last":"2026-11-30","rank_month":null},
+        "broken":{"name":"x","plays":1,"first":{"date":"not a date","song_id":"s"},"week_start":"","last":""}
+      }}"""
 
     private val statsJson = """{"version":1,"user":"sheet","generated":"2026-11-30T20:48","wrapped":"2026/","future":1,
         "periods":[
           {"key":"month","from":"2026-11-01","to":"2026-11-30","plays":541,"minutes":1675,"songs":213,"artists":90,
            "active_days":24,"hours":[0,0,0,0,0,0,0,0,0,0,5,1,0,0,0,0,0,0,0,0,9,2,0,0],
+           "week_hours":[[0,0,0,0,0,0,0,0,0,0,5],[],[0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,9,2]],
            "top_songs":[{"id":"s2","title":"gay allegations","artist":"OK MICKEY","album":"x","album_id":"a2","plays":14,"minutes":28,"path":"p"},
                         {"id":"s1","title":"blue","artist":"girl in red","album":"y","album_id":null,"plays":12,"minutes":40}],
            "top_artists":[{"id":"ar9","name":"Frank Sinatra","plays":57,"minutes":160,"songs":30,"top_song":"My Way"},
@@ -82,6 +102,7 @@ class ListeningStatsRepositoryTest {
             db.songDao(),
             store,
             { ServerCredentials("http://music.invalid", user, "pw") },
+            clock,
         )
     }
 
@@ -112,6 +133,12 @@ class ListeningStatsRepositoryTest {
         assertEquals(20, month.peakHour)
         // Short hour lists are padded to 24.
         assertEquals(24, stats.period(StatsPeriodKind.Year)!!.hours.size)
+        // Weekday grid: padded to 7 x 24, busiest slot Wednesday 20:00; none for the year (older server).
+        assertEquals(List(7) { 24 }, month.weekHours!!.map { it.size })
+        assertEquals(5, month.weekHours!![0][10])
+        assertEquals(2 to 20, month.peakSlot)
+        assertNull(stats.period(StatsPeriodKind.Year)!!.weekHours)
+        assertNull(stats.period(StatsPeriodKind.Year)!!.peakSlot)
         assertEquals("$statsBase/2026/", stats.wrappedUrl)
         assertEquals(stats, repo.stats.value)
     }
@@ -203,5 +230,50 @@ class ListeningStatsRepositoryTest {
         assertNull(repo.refresh().getOrThrow().discovery)  // older server: no "discovery" key
         server.on("sheet.json", """{"user":"sheet","periods":[],"discovery":{"sources":[],"weeks":[],"keepers":[]}}""")
         assertNull(repo.refresh().getOrThrow().discovery)
+    }
+
+    @Test
+    fun journeysAreMappedAndCached() = runTest {
+        store.setSiteUrl(statsBase)
+        server.on("sheet-artists.json", artistsJson)
+        val bibiza = repo.journey(ArtistId("ar1")).getOrThrow()!!
+        assertEquals(JourneySource.Library, bibiza.start.source)
+        assertEquals(LocalDate.of(2026, 7, 4), bibiza.start.date)
+        assertEquals("bis einer weint", bibiza.event!!.album)
+        assertEquals(JourneyShape.RecentBinge, bibiza.shape)
+        assertEquals(listOf(9, 0, 6, 35, 39), bibiza.weeks)
+        assertTrue(bibiza.hasStory)
+        val ben = repo.journey(ArtistId("ar2")).getOrThrow()!!
+        assertEquals(JourneySource.WeeklyDiscovery, ben.start.source)
+        assertEquals(LocalDate.of(2026, 11, 24), ben.start.week)
+        assertNull(ben.shape)
+        assertNull(ben.rankMonth)
+        assertFalse(ben.hasStory)
+        // A broken entry is dropped, an artist never played has no journey.
+        assertNull(repo.journey(ArtistId("broken")).getOrThrow())
+        assertNull(repo.journey(ArtistId("nobody")).getOrThrow())
+        // One download for all of that.
+        assertEquals(1, server.requestsTo("sheet-artists.json").size)
+    }
+
+    @Test
+    fun staleJourneysAreRefetchedAndAFailureKeepsTheOldOnes() = runTest {
+        store.setSiteUrl(statsBase)
+        server.on("sheet-artists.json", artistsJson)
+        repo.journey(ArtistId("ar1")).getOrThrow()
+        clock.now += 31.minutes
+        server.on("sheet-artists.json", "not json")
+        assertEquals(101, repo.journey(ArtistId("ar1")).getOrThrow()!!.plays)
+        assertEquals(2, server.requestsTo("sheet-artists.json").size)
+    }
+
+    @Test
+    fun journeysFollowTheAccount() = runTest {
+        store.setSiteUrl(statsBase)
+        server.on("sheet-artists.json", artistsJson)
+        repo.journey(ArtistId("ar1")).getOrThrow()
+        user = "sopherle"
+        // sheet's journeys must not show up for the next account.
+        assertNull(repo.journey(ArtistId("ar1")).getOrNull())
     }
 }

@@ -10,7 +10,7 @@
     <string name="you_days">Days</string>
     <string name="you_clock">Listening clock</string>
     <string name="you_clock_peak">Peak %1$s</string>
-    <string name="you_clock_description">Plays per hour of the day, most around %1$s</string>
+    <string name="you_clock_description">Plays per weekday and hour, most on %1$s around %2$s</string>
     <string name="you_top_songs">Top songs</string>
     <string name="you_top_artists">Top artists</string>
     <string name="you_play_all">Play top songs</string>

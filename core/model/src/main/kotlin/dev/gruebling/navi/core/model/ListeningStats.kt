@@ -41,9 +41,25 @@ data class StatsPeriod(
     val topArtists: List<StatsArtist>,
     /** Plays per hour of day, always 24 entries. */
     val hours: List<Int>,
+    /**
+     * Plays per weekday and hour: 7 rows (Monday first) of 24, in the server's local time; null when the server
+     * doesn't send them yet.
+     */
+    val weekHours: List<List<Int>>? = null,
 ) {
     /** Hour with the most plays, or null without plays. */
     val peakHour: Int? get() = hours.indices.maxByOrNull { hours[it] }?.takeIf { hours[it] > 0 }
+
+    /** The busiest weekday (0 = Monday) and hour, or null without plays. */
+    val peakSlot: Pair<Int, Int>? get() {
+        val week = weekHours ?: return null
+        var best: Pair<Int, Int>? = null
+        var most = 0
+        week.forEachIndexed { day, row ->
+            row.forEachIndexed { hour, plays -> if (plays > most) { most = plays; best = day to hour } }
+        }
+        return best
+    }
 }
 
 data class StatsSong(
