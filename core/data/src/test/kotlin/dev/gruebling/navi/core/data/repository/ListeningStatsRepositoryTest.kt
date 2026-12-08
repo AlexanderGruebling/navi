@@ -52,6 +52,7 @@ class ListeningStatsRepositoryTest {
         "periods":[
           {"key":"month","from":"2026-11-01","to":"2026-11-30","plays":541,"minutes":1675,"songs":213,"artists":90,
            "active_days":24,"hours":[0,0,0,0,0,0,0,0,0,0,5,1,0,0,0,0,0,0,0,0,9,2,0,0],
+           "week_hours":[[0,0,0,0,0,0,0,0,0,0,5],[],[0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,9,2]],
            "top_songs":[{"id":"s2","title":"gay allegations","artist":"OK MICKEY","album":"x","album_id":"a2","plays":14,"minutes":28,"path":"p"},
                         {"id":"s1","title":"blue","artist":"girl in red","album":"y","album_id":null,"plays":12,"minutes":40}],
            "top_artists":[{"id":"ar9","name":"Frank Sinatra","plays":57,"minutes":160,"songs":30,"top_song":"My Way"},
@@ -112,6 +113,12 @@ class ListeningStatsRepositoryTest {
         assertEquals(20, month.peakHour)
         // Short hour lists are padded to 24.
         assertEquals(24, stats.period(StatsPeriodKind.Year)!!.hours.size)
+        // Weekday grid: padded to 7 x 24, busiest slot Wednesday 20:00; none for the year (older server).
+        assertEquals(List(7) { 24 }, month.weekHours!!.map { it.size })
+        assertEquals(5, month.weekHours!![0][10])
+        assertEquals(2 to 20, month.peakSlot)
+        assertNull(stats.period(StatsPeriodKind.Year)!!.weekHours)
+        assertNull(stats.period(StatsPeriodKind.Year)!!.peakSlot)
         assertEquals("$statsBase/2026/", stats.wrappedUrl)
         assertEquals(stats, repo.stats.value)
     }
