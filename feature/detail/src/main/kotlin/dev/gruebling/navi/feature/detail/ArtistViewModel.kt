@@ -10,9 +10,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gruebling.navi.core.data.repository.AlbumRepository
 import dev.gruebling.navi.core.data.repository.ArtistRepository
 import dev.gruebling.navi.core.data.repository.FavoritesRepository
+import dev.gruebling.navi.core.data.repository.ListeningStatsRepository
 import dev.gruebling.navi.core.model.Album
 import dev.gruebling.navi.core.model.Artist
 import dev.gruebling.navi.core.model.ArtistId
+import dev.gruebling.navi.core.model.ArtistJourney
 import dev.gruebling.navi.core.model.EnqueuePosition
 import dev.gruebling.navi.core.playback.InstantMix
 import dev.gruebling.navi.core.playback.PlaybackController
@@ -52,6 +54,10 @@ data class ArtistUiState(
     val isPreparingPlayback: Boolean = false,
     /** Loading an instant mix. */
     val isStartingMix: Boolean = false,
+    /** The user's history with this artist (homelab play stats); null when never played or stats are off. */
+    val journey: ArtistJourney? = null,
+    /** Index into the journey's top songs whose songs are being fetched for playback; -1 = all. */
+    val startingJourney: Int? = null,
 )
 
 @HiltViewModel(assistedFactory = ArtistViewModel.Factory::class)
@@ -62,6 +68,7 @@ class ArtistViewModel @AssistedInject constructor(
     private val favorites: FavoritesRepository,
     private val playback: PlaybackController,
     private val instantMix: InstantMix,
+    private val stats: ListeningStatsRepository,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -75,6 +82,8 @@ class ArtistViewModel @AssistedInject constructor(
     private val info = artists.observeArtistInfo(id)
     private val startingMix = MutableStateFlow(false)
     private val status = combine(refreshFailed, preparing, startingMix, ::Triple)
+    private val journey = MutableStateFlow<ArtistJourney?>(null)
+    private val startingJourney = MutableStateFlow<Int?>(null)
 
     /** Why a mix didn't start, as string resources to show once. */
     private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 1)
@@ -85,8 +94,11 @@ class ArtistViewModel @AssistedInject constructor(
         info,
         playback.state.map { it.current?.songId }.distinctUntilChanged(),
         status,
-    ) { d, extras, currentSongId, (failed, isPreparing, isStartingMix) ->
+        combine(journey, startingJourney, ::Pair),
+    ) { d, extras, currentSongId, (failed, isPreparing, isStartingMix), (journey, startingJourney) ->
         ArtistUiState(
+            journey = journey,
+            startingJourney = startingJourney,
             artist = d?.artist,
             albums = d?.albums.orEmpty().toImmutableList(),
             topSongs = extras.topSongs.mapIndexed { index, song ->
@@ -113,6 +125,8 @@ class ArtistViewModel @AssistedInject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ArtistUiState())
 
     init {
+        // Independent of the Subsonic calls: stats live on the homelab's own site and may be switched off.
+        viewModelScope.launch { journey.value = stats.journey(id).getOrNull() }
         viewModelScope.launch {
             refreshFailed.value = artists.refreshArtist(id).isFailure
             // getTopSongs needs the name. A failure here is not "offline": many servers have no Last.fm set up.
@@ -153,6 +167,26 @@ class ArtistViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val songs = info.first().topSongs
             if (index in songs.indices) playback.playSongs(songs, startIndex = index)
+        }
+    }
+
+    /** Plays the user's most played songs of this artist, starting at [index] (or from the top when null). */
+    fun playJourney(index: Int?) {
+        val top = journey.value?.topSongs.orEmpty()
+        if (top.isEmpty() || startingJourney.value != null) return
+        startingJourney.value = index ?: -1
+        viewModelScope.launch {
+            try {
+                val ids = top.map { it.id }
+                stats.songs(ids).onSuccess { songs ->
+                    if (songs.isNotEmpty()) {
+                        val start = index?.let { i -> songs.indexOfFirst { it.id == ids[i] } }?.coerceAtLeast(0) ?: 0
+                        playback.playSongs(songs, startIndex = start)
+                    }
+                }
+            } finally {
+                startingJourney.value = null
+            }
         }
     }
 

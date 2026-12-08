@@ -29,4 +29,63 @@
     <string name="playlist_edit_empty">Keine Songs mehr. Beim Speichern bleibt die Playlist leer bestehen.</string>
     <string name="playlist_edit_save_failed">Playlist konnte nicht gespeichert werden</string>
     <string name="playlist_edit_delete_failed">Playlist konnte nicht gelöscht werden</string>
+    <!-- Künstlerseite: "Deine Reise" (Hörverlauf vom Homelab). %1$s in den Sätzen ist der hervorgehobene Teil. -->
+    <string name="journey_title">Deine Reise</string>
+    <string name="journey_since">Seit %1$s</string>
+    <string name="journey_before_history">Vor deinem Verlauf</string>
+    <string name="journey_how_it_started">Wie es anfing</string>
+    <string name="journey_quote">„%1$s“</string>
+    <string name="journey_chip_before_history">Vor dem Verlauf</string>
+    <string name="journey_chip_library">Deine Mediathek</string>
+    <string name="journey_chip_weekly_discovery">Entdeckung · KW %1$d</string>
+    <string name="journey_chip_fm4">FM4 Charts</string>
+    <string name="journey_chip_getit">Get it</string>
+    <string name="journey_start_before_history">Bereits in deiner Mediathek, als dein Verlauf begann. Erste erfasste Wiedergabe: %1$s aus %2$s, %3$s.</string>
+    <string name="journey_start_library">Es begann mit %1$s am %2$s, aus %3$s, schon in deiner Mediathek.</string>
+    <string name="journey_start_weekly_discovery">Gefunden in Weekly Discovery, Woche vom %2$s: %1$s.</string>
+    <string name="journey_start_fm4">Kam über die FM4 Charts: %1$s am %2$s.</string>
+    <string name="journey_start_getit">Begann, als du %1$s am %2$s mit Get it angefordert hast.</string>
+    <string name="journey_event_getit">Du hast gerade %1$s mit Get it angefordert.</string>
+    <string name="journey_plays_over_time">Wiedergaben pro Woche</string>
+    <string name="journey_shape_recent_binge">Gerade im Dauerlauf</string>
+    <string name="journey_shape_faded">Verblasst</string>
+    <string name="journey_shape_steady">Beständig</string>
+    <string name="journey_shape_keeps_coming_back">Kommt immer wieder</string>
+    <string name="journey_now">Jetzt</string>
+    <string name="journey_peak">Spitze %1$d</string>
+    <string name="journey_week_of">Woche vom %1$s</string>
+    <plurals name="journey_weeks">
+        <item quantity="one">%d Woche</item>
+        <item quantity="other">%d Wochen</item>
+    </plurals>
+    <string name="journey_strip_description">Wiedergaben pro Woche seit %1$s, am meisten in der Woche vom %2$s (%3$d)</string>
+    <string name="journey_plays">Wiedergaben</string>
+    <string name="journey_minutes">Minuten</string>
+    <string name="journey_this_month">Diesen Monat</string>
+    <string name="journey_this_year">Dieses Jahr</string>
+    <string name="journey_songs_heard">von %1$d Songs gehört</string>
+    <string name="journey_in_library">In der Mediathek</string>
+    <string name="journey_last_played">Zuletzt gehört</string>
+    <string name="journey_loved">Lieblingssongs</string>
+    <string name="journey_today">Heute</string>
+    <string name="journey_yesterday">Gestern</string>
+    <plurals name="journey_days_ago">
+        <item quantity="one">vor %d Tag</item>
+        <item quantity="other">vor %d Tagen</item>
+    </plurals>
+    <plurals name="journey_weeks_ago">
+        <item quantity="one">vor %d Woche</item>
+        <item quantity="other">vor %d Wochen</item>
+    </plurals>
+    <string name="journey_most_played">Deine meistgehörten</string>
+    <string name="journey_top_note">%1$d von %2$d Songs</string>
+    <string name="journey_play_most_played">Deine meistgehörten abspielen</string>
+    <plurals name="journey_plays_count">
+        <item quantity="one">%d Wiedergabe</item>
+        <item quantity="other">%d Wiedergaben</item>
+    </plurals>
+    <plurals name="journey_compact_progress">
+        <item quantity="one">%1$d Wiedergabe · Geschichte ab %2$d</item>
+        <item quantity="other">%1$d Wiedergaben · Geschichte ab %2$d</item>
+    </plurals>
 </resources>

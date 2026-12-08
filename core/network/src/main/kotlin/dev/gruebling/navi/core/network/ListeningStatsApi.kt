@@ -1,5 +1,6 @@
 package dev.gruebling.navi.core.network
 
+import dev.gruebling.navi.core.network.model.ArtistJourneysDto
 import dev.gruebling.navi.core.network.model.ListeningStatsDto
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -16,6 +17,10 @@ import retrofit2.http.Url
 interface ListeningStatsApi {
     @GET
     suspend fun stats(@Url url: String): ListeningStatsDto
+
+    /** `<stats site>/app/<user>-artists.json`: the artist page's "Your journey". */
+    @GET
+    suspend fun artists(@Url url: String): ArtistJourneysDto
 
     companion object {
         fun create(client: OkHttpClient, json: Json): ListeningStatsApi =
