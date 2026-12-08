@@ -56,6 +56,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.text.format.DateFormat
+import dev.gruebling.navi.core.model.Discovery
+import dev.gruebling.navi.core.model.DiscoveryWeek
 import dev.gruebling.navi.core.model.StatsArtist
 import dev.gruebling.navi.core.model.StatsPeriod
 import dev.gruebling.navi.core.model.StatsPeriodKind
@@ -66,11 +69,14 @@ import dev.gruebling.navi.core.ui.component.NaviChip
 import dev.gruebling.navi.core.ui.component.ScreenPadding
 import dev.gruebling.navi.core.ui.component.ScreenTitle
 import dev.gruebling.navi.core.ui.component.SectionHeader
+import dev.gruebling.navi.core.ui.component.StatusLabel
 import dev.gruebling.navi.core.ui.image.CoverArt
 import dev.gruebling.navi.core.ui.theme.NaviColors
 import dev.gruebling.navi.core.ui.theme.NaviType
 import java.text.NumberFormat
 import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import dev.gruebling.navi.core.ui.R as UiR
@@ -87,6 +93,7 @@ fun YouScreen(
         onRefresh = viewModel::refresh,
         onSelectPeriod = viewModel::selectPeriod,
         onPlay = viewModel::play,
+        onPlayKeeper = viewModel::playKeepers,
         onOpenArtist = onOpenArtist,
         onOpenPlaylist = onOpenPlaylist,
     )
@@ -98,6 +105,7 @@ internal fun YouContent(
     onRefresh: () -> Unit,
     onSelectPeriod: (StatsPeriodKind) -> Unit,
     onPlay: (Int?) -> Unit,
+    onPlayKeeper: (Int?) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
 ) {
@@ -122,6 +130,7 @@ internal fun YouContent(
                     } else {
                         periodSections(period, state, onPlay, onOpenArtist)
                     }
+                    stats.discovery?.let { discoverySection(it, state, onPlayKeeper) }
                     extras(state, onOpenPlaylist)
                     item(key = "updated") {
                         MonoLabel(
@@ -181,8 +190,9 @@ private fun LazyListScope.periodSections(
 
 private fun LazyListScope.extras(state: YouUiState, onOpenPlaylist: (String) -> Unit) {
     val onRepeat = state.onRepeat
+    val keepers = state.keepers
     val wrapped = state.stats?.wrappedUrl
-    if (onRepeat == null && wrapped == null) return
+    if (onRepeat == null && keepers == null && wrapped == null) return
     item(key = "more-header") { SectionHeader(stringResource(R.string.you_more)) }
     if (onRepeat != null) {
         item(key = "on-repeat") {
@@ -191,6 +201,16 @@ private fun LazyListScope.extras(state: YouUiState, onOpenPlaylist: (String) -> 
                 title = onRepeat.name,
                 subtitle = stringResource(R.string.you_on_repeat_note),
                 onClick = { onOpenPlaylist(onRepeat.id.value) },
+            )
+        }
+    }
+    if (keepers != null) {
+        item(key = "keepers-list") {
+            LinkRow(
+                coverArtId = keepers.coverArt?.value,
+                title = keepers.name,
+                subtitle = stringResource(R.string.you_keepers_note),
+                onClick = { onOpenPlaylist(keepers.id.value) },
             )
         }
     }
@@ -208,6 +228,164 @@ private fun LazyListScope.extras(state: YouUiState, onOpenPlaylist: (String) -> 
         }
     }
 }
+
+/**
+ * Weekly Discovery scorecard: hit rate per source (Last.fm, Deezer) over the final weeks, one dot row per week
+ * (kept / tried / skipped) and the newest keepers, playable.
+ */
+private fun LazyListScope.discoverySection(discovery: Discovery, state: YouUiState, onPlayKeeper: (Int?) -> Unit) {
+    item(key = "discovery-header") {
+        SectionHeader(stringResource(R.string.you_discovery), label = stringResource(R.string.you_discovery_label))
+    }
+    item(key = "discovery-rates") { DiscoveryRates(discovery) }
+    item(key = "discovery-legend") {
+        Row(
+            Modifier.fillMaxWidth().padding(start = ScreenPadding, end = ScreenPadding, top = 20.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            StatusLabel(stringResource(R.string.you_discovery_kept), dotColor = MaterialTheme.colorScheme.primary)
+            StatusLabel(stringResource(R.string.you_discovery_tried), dotColor = NaviColors.White)
+            StatusLabel(stringResource(R.string.you_discovery_skipped), dotColor = NaviColors.Surface3)
+        }
+    }
+    itemsIndexed(discovery.weeks.take(WEEKS), key = { _, w -> "week-${w.week}" }) { _, week -> WeekRow(week) }
+    val keepers = discovery.keepers.take(KEEPERS)
+    item(key = "keepers-header") {
+        Row(
+            Modifier.fillMaxWidth().padding(start = ScreenPadding, end = ScreenPadding, top = 24.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.you_keepers), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (keepers.isNotEmpty()) {
+                AccentPlayButton(
+                    onClick = { onPlayKeeper(null) },
+                    size = 44.dp,
+                    busy = state.startingKeeper == -1,
+                    contentDescription = stringResource(R.string.you_play_keepers),
+                )
+            }
+        }
+    }
+    if (keepers.isEmpty()) {
+        item(key = "keepers-none") { Note(stringResource(R.string.you_keepers_none)) }
+    }
+    itemsIndexed(keepers, key = { _, k -> "keeper-${k.song.id.value}" }) { i, keeper ->
+        val why = keeper.why.mapNotNull { it.whyLabel }.map { stringResource(it) }
+        RankedRow(
+            rank = null,
+            onClick = { onPlayKeeper(i) },
+            leading = { CoverArt(keeper.song.id.value, 44.dp, Modifier.size(44.dp)) },
+            title = keeper.song.title,
+            subtitle = (listOf(keeper.song.artist) + why).joinToString(" · "),
+            trailing = {
+                if (state.startingKeeper == i) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    MonoLabel(shortDate(keeper.week), color = NaviColors.TextTertiary)
+                }
+            },
+        )
+    }
+}
+
+/** One tile per source with its hit rate; until a week is final, a note on when the first result comes. */
+@Composable
+private fun DiscoveryRates(discovery: Discovery) {
+    // Oldest source first (Last.fm, then Deezer), by the first week each one picked.
+    val order = discovery.weeks.asReversed().map { it.source }.distinct()
+    val sources = discovery.sources.sortedBy { order.indexOf(it.source).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+    val percent = NumberFormat.getPercentInstance()
+    Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (src in sources) {
+                Stat(
+                    AnnotatedString(src.hitRate?.let(percent::format) ?: "–"),
+                    if (src.weeks > 0) {
+                        "${sourceName(src.source)} · " + pluralStringResource(R.plurals.you_discovery_weeks, src.weeks, src.weeks)
+                    } else {
+                        sourceName(src.source)
+                    },
+                    Modifier.weight(1f),
+                )
+            }
+        }
+        // Only for a source without any final week yet ("–" in its tile).
+        val unrated = discovery.sources.filter { it.weeks == 0 }.map { it.source }.toSet()
+        val pending = discovery.weeks.filter { !it.final && it.source in unrated }.minByOrNull { it.week }
+        if (pending != null) {
+            val firstResult = runCatching {
+                shortDate(LocalDate.parse(pending.week).plusDays(discovery.finalAfterDays.toLong()).toString())
+            }.getOrDefault("")
+            Text(
+                stringResource(R.string.you_discovery_pending, discovery.finalAfterDays, sourceName(pending.source), firstResult),
+                style = MaterialTheme.typography.bodySmall,
+                color = NaviColors.TextSecondary,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+    }
+}
+
+/** A week as a row of dots: kept (accent), tried (white), skipped (dim), in that order. */
+@Composable
+private fun WeekRow(week: DiscoveryWeek) {
+    val accent = MaterialTheme.colorScheme.primary
+    val description = stringResource(R.string.you_discovery_week_description, week.kept, week.songs, week.tried, week.skipped)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 6.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.width(64.dp)) {
+            MonoLabel(shortDate(week.week), color = if (week.final) NaviColors.TextSecondary else NaviColors.TextTertiary)
+            MonoLabel(sourceName(week.source), color = NaviColors.TextTertiary)
+        }
+        Canvas(Modifier.weight(1f).height(14.dp)) {
+            val n = maxOf(week.songs, DOTS_MIN)
+            val step = size.width / n
+            val r = minOf(step, size.height) * 0.34f
+            for (i in 0 until week.songs) {
+                val color = when {
+                    i < week.kept -> accent
+                    i < week.kept + week.tried -> NaviColors.White
+                    else -> NaviColors.Surface3
+                }
+                drawCircle(color, r, Offset(step * (i + 0.5f), size.height / 2))
+            }
+        }
+        Text(
+            "${week.kept}/${week.songs}",
+            style = NaviType.dotNumber.copy(fontSize = 18.sp, lineHeight = 20.sp),
+            color = if (week.final) NaviColors.White else NaviColors.TextTertiary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(48.dp),
+            maxLines = 1,
+        )
+    }
+}
+
+private fun sourceName(source: String) = when (source) {
+    "lastfm" -> "Last.fm"
+    "deezer" -> "Deezer"
+    else -> source.replaceFirstChar { it.uppercase() }
+}
+
+private val String.whyLabel: Int?
+    get() = when (this) {
+        "loved" -> R.string.you_why_loved
+        "playlist" -> R.string.you_why_playlist
+        "after_week" -> R.string.you_why_after_week
+        "repeat" -> R.string.you_why_repeat
+        else -> null
+    }
+
+/** "2026-12-08" -> "8 Dec" / "8. Dez." in the device language. */
+private fun shortDate(iso: String): String = runCatching {
+    LocalDate.parse(iso).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM")))
+}.getOrDefault(iso)
 
 @Composable
 private fun PeriodChips(selected: StatsPeriodKind, available: List<StatsPeriodKind>, onSelect: (StatsPeriodKind) -> Unit) {
@@ -376,7 +554,7 @@ private fun ArtistRow(rank: Int, artist: StatsArtist, onClick: (() -> Unit)?) {
 
 @Composable
 private fun RankedRow(
-    rank: Int,
+    rank: Int?,
     onClick: (() -> Unit)?,
     leading: @Composable () -> Unit,
     title: String,
@@ -388,18 +566,21 @@ private fun RankedRow(
             .fillMaxWidth()
             .height(60.dp)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = ScreenPadding - 8.dp),
+            // Ranked rows pull the number into the margin; plain rows line up with the rest of the screen.
+            .padding(horizontal = if (rank != null) ScreenPadding - 8.dp else ScreenPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            rank.toString(),
-            style = NaviType.dotNumber,
-            color = if (rank == 1) MaterialTheme.colorScheme.primary else NaviColors.TextSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(28.dp),
-            maxLines = 1,
-        )
+        if (rank != null) {
+            Text(
+                rank.toString(),
+                style = NaviType.dotNumber,
+                color = if (rank == 1) MaterialTheme.colorScheme.primary else NaviColors.TextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(28.dp),
+                maxLines = 1,
+            )
+        }
         leading()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -456,3 +637,7 @@ private val DIM_DOT = Color(0xFF555555)
 private val LABELLED_HOURS = intArrayOf(0, 6, 12, 18)
 private const val TOP_SONGS = 10
 private const val TOP_ARTISTS = 5
+private const val WEEKS = 8
+private const val KEEPERS = 5
+/** Dot rows are laid out for at least this many songs, so short weeks keep the same dot size. */
+private const val DOTS_MIN = 25

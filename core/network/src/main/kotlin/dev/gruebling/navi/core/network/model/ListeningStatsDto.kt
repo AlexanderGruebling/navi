@@ -12,8 +12,51 @@ data class ListeningStatsDto(
     val periods: List<StatsPeriodDto> = emptyList(),
     /** Path of the user's Wrapped page relative to the stats site, e.g. "2026/"; null until it exists. */
     val wrapped: String? = null,
+    /** Weekly Discovery scorecard (since 2026-12-08); null without Weekly Discovery weeks. */
+    val discovery: DiscoveryDto? = null,
     /** Habits per weekday slot for Home's "Around now" card; null when the server has no history for the user. */
     @SerialName("around_now") val aroundNow: AroundNowDto? = null,
+)
+
+@Serializable
+data class DiscoveryDto(
+    @SerialName("final_after_days") val finalAfterDays: Int = 28,
+    val sources: List<DiscoverySourceDto> = emptyList(),
+    val weeks: List<DiscoveryWeekDto> = emptyList(),
+    val keepers: List<DiscoveryKeeperDto> = emptyList(),
+)
+
+@Serializable
+data class DiscoverySourceDto(
+    val source: String,
+    val weeks: Int = 0,
+    val songs: Int = 0,
+    val kept: Int = 0,
+    @SerialName("hit_rate") val hitRate: Double? = null,
+    @SerialName("pending_weeks") val pendingWeeks: Int = 0,
+)
+
+@Serializable
+data class DiscoveryWeekDto(
+    val week: String,
+    val source: String = "",
+    val final: Boolean = false,
+    val songs: Int = 0,
+    val kept: Int = 0,
+    val tried: Int = 0,
+    val skipped: Int = 0,
+)
+
+@Serializable
+data class DiscoveryKeeperDto(
+    val id: String,
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    @SerialName("album_id") val albumId: String? = null,
+    val week: String = "",
+    val plays: Int = 0,
+    val why: List<String> = emptyList(),
 )
 
 @Serializable

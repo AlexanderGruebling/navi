@@ -27,4 +27,23 @@
     <string name="you_empty">Nothing played in this period yet.</string>
     <string name="you_off">Listening stats are turned off. Set their address in Settings → Listening stats.</string>
     <string name="you_failed">Your stats didn\'t load. Pull down to try again.</string>
+    <string name="you_discovery">Discovery</string>
+    <string name="you_discovery_label">Weekly Discovery</string>
+    <plurals name="you_discovery_weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <string name="you_discovery_pending">A week counts once it\'s %1$d days old. First %2$s result on %3$s.</string>
+    <string name="you_discovery_kept">Kept</string>
+    <string name="you_discovery_tried">Tried</string>
+    <string name="you_discovery_skipped">Not played</string>
+    <string name="you_discovery_week_description">%1$d of %2$d kept, %3$d tried, %4$d not played</string>
+    <string name="you_keepers">Keepers</string>
+    <string name="you_play_keepers">Play keepers</string>
+    <string name="you_keepers_none">No keepers yet. Love a song or play it again to keep it.</string>
+    <string name="you_keepers_note">Weekly Discovery songs that stuck, updated every night</string>
+    <string name="you_why_loved">Loved</string>
+    <string name="you_why_playlist">In a playlist</string>
+    <string name="you_why_after_week">Played later</string>
+    <string name="you_why_repeat">Replayed</string>
 </resources>

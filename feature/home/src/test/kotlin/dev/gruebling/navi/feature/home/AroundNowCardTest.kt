@@ -20,7 +20,7 @@ class AroundNowCardTest {
         AroundItem(target, name, hits = 3, weeks = 5, pattern = listOf(false, false, true, true, true),
             habit = true, lastWeek = true, goTo = false)
 
-    private fun stats(vararg slots: AroundSlot) = ListeningStats("sheet", "", emptyList(), null, slots.toList())
+    private fun stats(vararg slots: AroundSlot) = ListeningStats("sheet", "", emptyList(), null, aroundNow = slots.toList())
 
     @Test
     fun `picks the current slot and resolves covers`() {

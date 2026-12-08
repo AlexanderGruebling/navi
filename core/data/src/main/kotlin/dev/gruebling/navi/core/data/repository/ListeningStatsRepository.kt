@@ -13,6 +13,10 @@ import dev.gruebling.navi.core.model.AroundTarget
 import dev.gruebling.navi.core.model.ArtistId
 import dev.gruebling.navi.core.model.ArtistJourney
 import dev.gruebling.navi.core.model.DayPart
+import dev.gruebling.navi.core.model.Discovery
+import dev.gruebling.navi.core.model.DiscoveryKeeper
+import dev.gruebling.navi.core.model.DiscoverySource
+import dev.gruebling.navi.core.model.DiscoveryWeek
 import dev.gruebling.navi.core.model.JourneyEvent
 import dev.gruebling.navi.core.model.JourneyShape
 import dev.gruebling.navi.core.model.JourneySong
@@ -34,6 +38,7 @@ import dev.gruebling.navi.core.network.SubsonicApi
 import dev.gruebling.navi.core.network.model.AroundItemDto
 import dev.gruebling.navi.core.network.model.ArtistJourneyDto
 import dev.gruebling.navi.core.network.model.ArtistJourneysDto
+import dev.gruebling.navi.core.network.model.DiscoveryDto
 import dev.gruebling.navi.core.network.model.ListeningStatsDto
 import dev.gruebling.navi.core.network.ok
 import java.net.URLEncoder
@@ -185,10 +190,24 @@ internal fun ListeningStatsDto.toDomain(base: String) = ListeningStats(
         )
     },
     wrappedUrl = wrapped?.let { "$base/${it.trimStart('/')}" },
+    discovery = discovery?.toDomain()?.takeIf { it.weeks.isNotEmpty() },
     aroundNow = aroundNow?.slots.orEmpty().mapNotNull { s ->
         val part = DayPart.of(s.part) ?: return@mapNotNull null
         if (s.day !in 0..6) return@mapNotNull null
         AroundSlot(WeekSlot(s.day + 1, part), s.pick?.toDomain(), s.also.mapNotNull { it.toDomain() })
+    },
+)
+
+internal fun DiscoveryDto.toDomain() = Discovery(
+    finalAfterDays = finalAfterDays,
+    sources = sources.map { DiscoverySource(it.source, it.weeks, it.songs, it.kept, it.hitRate, it.pendingWeeks) },
+    weeks = weeks.map { DiscoveryWeek(it.week, it.source, it.final, it.songs, it.kept, it.tried, it.skipped) },
+    keepers = keepers.map {
+        DiscoveryKeeper(
+            song = StatsSong(SongId(it.id), it.title, it.artist, it.album, it.albumId?.let(::AlbumId), it.plays, 0),
+            week = it.week,
+            why = it.why,
+        )
     },
 )
 
