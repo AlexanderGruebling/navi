@@ -29,4 +29,63 @@
     <string name="playlist_edit_empty">No songs left. Saving keeps the playlist, empty.</string>
     <string name="playlist_edit_save_failed">Couldn\'t save the playlist</string>
     <string name="playlist_edit_delete_failed">Couldn\'t delete the playlist</string>
+    <!-- Artist page: "Your journey" (homelab play history). %1$s in the sentences is the highlighted part. -->
+    <string name="journey_title">Your journey</string>
+    <string name="journey_since">Since %1$s</string>
+    <string name="journey_before_history">Before your history</string>
+    <string name="journey_how_it_started">How it started</string>
+    <string name="journey_quote">“%1$s”</string>
+    <string name="journey_chip_before_history">Before history</string>
+    <string name="journey_chip_library">Your library</string>
+    <string name="journey_chip_weekly_discovery">Weekly Discovery · wk %1$d</string>
+    <string name="journey_chip_fm4">FM4 Charts</string>
+    <string name="journey_chip_getit">Get it</string>
+    <string name="journey_start_before_history">Already in your library when your history began. First play logged: %1$s from %2$s, %3$s.</string>
+    <string name="journey_start_library">It started with %1$s on %2$s, from %3$s, already in your library.</string>
+    <string name="journey_start_weekly_discovery">Found in Weekly Discovery, week of %2$s: %1$s.</string>
+    <string name="journey_start_fm4">Came in through FM4 Charts: %1$s on %2$s.</string>
+    <string name="journey_start_getit">Started when you requested %1$s with Get it on %2$s.</string>
+    <string name="journey_event_getit">You just requested %1$s with Get it.</string>
+    <string name="journey_plays_over_time">Plays over time</string>
+    <string name="journey_shape_recent_binge">Recent binge</string>
+    <string name="journey_shape_faded">Faded</string>
+    <string name="journey_shape_steady">Steady</string>
+    <string name="journey_shape_keeps_coming_back">Keeps coming back</string>
+    <string name="journey_now">Now</string>
+    <string name="journey_peak">Peak %1$d</string>
+    <string name="journey_week_of">Week of %1$s</string>
+    <plurals name="journey_weeks">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <string name="journey_strip_description">Plays per week since %1$s, most in the week of %2$s (%3$d)</string>
+    <string name="journey_plays">Plays</string>
+    <string name="journey_minutes">Minutes</string>
+    <string name="journey_this_month">This month</string>
+    <string name="journey_this_year">This year</string>
+    <string name="journey_songs_heard">of %1$d songs heard</string>
+    <string name="journey_in_library">In library</string>
+    <string name="journey_last_played">Last played</string>
+    <string name="journey_loved">Loved songs</string>
+    <string name="journey_today">Today</string>
+    <string name="journey_yesterday">Yesterday</string>
+    <plurals name="journey_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <plurals name="journey_weeks_ago">
+        <item quantity="one">%d week ago</item>
+        <item quantity="other">%d weeks ago</item>
+    </plurals>
+    <string name="journey_most_played">Your most played</string>
+    <string name="journey_top_note">%1$d of %2$d songs</string>
+    <string name="journey_play_most_played">Play your most played</string>
+    <plurals name="journey_plays_count">
+        <item quantity="one">%d play</item>
+        <item quantity="other">%d plays</item>
+    </plurals>
+    <plurals name="journey_compact_progress">
+        <item quantity="one">%1$d play · story at %2$d</item>
+        <item quantity="other">%1$d plays · story at %2$d</item>
+    </plurals>
 </resources>

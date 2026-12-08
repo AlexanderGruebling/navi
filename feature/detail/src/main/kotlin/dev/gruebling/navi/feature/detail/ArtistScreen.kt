@@ -93,13 +93,15 @@ fun ArtistScreen(
         onToggleStar = viewModel::toggleStar,
         onPlayTopSong = viewModel::playTopSong,
         onEnqueueTopSong = viewModel::enqueueTopSong,
+        onPlayJourney = viewModel::playJourney,
     )
 }
 
 /**
- * Artist page: round image, name, album count, favorite + red "shuffle all", then top songs, the albums (oldest
- * first), the biography and similar artists. The last three come from Last.fm via the server and are left out
- * when it has none.
+ * Artist page: round image, name, album count, favorite + red "shuffle all", then the user's journey with the artist
+ * (from the homelab's play history), top songs, the albums (oldest first), the biography and similar artists. Top
+ * songs are the user's own most played once the journey tells its full story, else Last.fm's; Last.fm data (top
+ * songs, biography, similar artists) is left out when the server has none.
  */
 @Composable
 private fun ArtistContent(
@@ -112,6 +114,7 @@ private fun ArtistContent(
     onToggleStar: () -> Unit,
     onPlayTopSong: (Int) -> Unit,
     onEnqueueTopSong: (Int, EnqueuePosition) -> Unit,
+    onPlayJourney: (Int?) -> Unit,
 ) {
     val gridState = rememberLazyGridState()
     val headerGone by remember { derivedStateOf { gridState.firstVisibleItemIndex > 0 } }
@@ -184,7 +187,17 @@ private fun ArtistContent(
                     }
                 }
             }
-            if (state.topSongs.isNotEmpty()) {
+            val journey = state.journey
+            if (journey != null) {
+                item(key = "journey", span = { GridItemSpan(maxLineSpan) }, contentType = "journey") {
+                    if (journey.hasStory) JourneySection(journey) else JourneyCompact(journey)
+                }
+            }
+            if (journey != null && journey.hasStory && journey.topSongs.isNotEmpty()) {
+                item(key = "journey-top", span = { GridItemSpan(maxLineSpan) }, contentType = "top") {
+                    JourneyTopSongs(journey, state.startingJourney, state.currentSongId, onPlayJourney)
+                }
+            } else if (state.topSongs.isNotEmpty()) {
                 item(key = "top", span = { GridItemSpan(maxLineSpan) }, contentType = "top") {
                     TopSongs(state.topSongs, state.currentSongId, onPlayTopSong, onEnqueueTopSong)
                 }
