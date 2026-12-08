@@ -27,4 +27,33 @@
         <item quantity="other">%d unseen</item>
     </plurals>
     <string name="home_new_releases_unseen_dot">Unseen</string>
+    <!-- "Around now" card. around_slot joins weekday + part: "Tuesday evening" (German: no space, "Dienstagabend"). -->
+    <string name="around_title">Around now</string>
+    <string name="around_slot">%1$s %2$s</string>
+    <string name="around_part_morning">morning</string>
+    <string name="around_part_afternoon">afternoon</string>
+    <string name="around_part_evening">evening</string>
+    <string name="around_part_mornings">mornings</string>
+    <string name="around_part_afternoons">afternoons</string>
+    <string name="around_part_evenings">evenings</string>
+    <string name="around_kind_playlist">Playlist</string>
+    <string name="around_kind_artist">Artist</string>
+    <string name="around_kind_go_to">Playlist · your go-to</string>
+    <plurals name="around_songs">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <string name="around_artist_queue">Your %1$s songs first</string>
+    <string name="around_cd_play">Play %1$s</string>
+    <!-- Highlighted part of the sentences below. -->
+    <string name="around_count">%1$d of your last %2$d</string>
+    <string name="around_reason_playlist">You played it on %1$s %2$s.</string>
+    <string name="around_reason_artist">Back on %1$s %2$s.</string>
+    <string name="around_reason_go_to">Your go-to most days, and on %1$s %2$s.</string>
+    <string name="around_sub_go_to">Playlist · your go-to</string>
+    <string name="around_sub_playlist">Playlist · %1$s</string>
+    <string name="around_sub_artist_album">Artist · %1$s</string>
+    <!-- "2 Tuesdays": count + weekday plural. -->
+    <string name="around_meta_days">%1$d %2$ss</string>
+    <string name="around_meta_last_week">Last week</string>
 </resources>
