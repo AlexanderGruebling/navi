@@ -27,4 +27,23 @@
     <string name="you_empty">In diesem Zeitraum noch nichts gehört.</string>
     <string name="you_off">Die Hörstatistik ist ausgeschaltet. Die Adresse lässt sich unter Einstellungen → Hörstatistik setzen.</string>
     <string name="you_failed">Deine Statistik wurde nicht geladen. Zum erneuten Versuch nach unten ziehen.</string>
+    <string name="you_discovery">Entdeckungen</string>
+    <string name="you_discovery_label">Weekly Discovery</string>
+    <plurals name="you_discovery_weeks">
+        <item quantity="one">%1$d Woche</item>
+        <item quantity="other">%1$d Wochen</item>
+    </plurals>
+    <string name="you_discovery_pending">Eine Woche zählt, sobald sie %1$d Tage alt ist. Erstes %2$s-Ergebnis am %3$s.</string>
+    <string name="you_discovery_kept">Behalten</string>
+    <string name="you_discovery_tried">Angehört</string>
+    <string name="you_discovery_skipped">Nicht gehört</string>
+    <string name="you_discovery_week_description">%1$d von %2$d behalten, %3$d angehört, %4$d nicht gehört</string>
+    <string name="you_keepers">Keepers</string>
+    <string name="you_play_keepers">Keepers abspielen</string>
+    <string name="you_keepers_none">Noch keine Keepers. Ein Song bleibt, wenn du ihn favorisierst oder nochmal hörst.</string>
+    <string name="you_keepers_note">Weekly-Discovery-Songs, die geblieben sind, jede Nacht neu</string>
+    <string name="you_why_loved">Favorit</string>
+    <string name="you_why_playlist">In einer Playlist</string>
+    <string name="you_why_after_week">Später gehört</string>
+    <string name="you_why_repeat">Wiederholt</string>
 </resources>

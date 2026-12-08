@@ -8,6 +8,10 @@ import dev.gruebling.navi.core.database.dao.SongDao
 import dev.gruebling.navi.core.datastore.ListeningStatsStore
 import dev.gruebling.navi.core.model.AlbumId
 import dev.gruebling.navi.core.model.ArtistId
+import dev.gruebling.navi.core.model.Discovery
+import dev.gruebling.navi.core.model.DiscoveryKeeper
+import dev.gruebling.navi.core.model.DiscoverySource
+import dev.gruebling.navi.core.model.DiscoveryWeek
 import dev.gruebling.navi.core.model.ListeningStats
 import dev.gruebling.navi.core.model.Song
 import dev.gruebling.navi.core.model.SongId
@@ -19,6 +23,7 @@ import dev.gruebling.navi.core.network.CredentialsSource
 import dev.gruebling.navi.core.network.ListeningStatsApi
 import dev.gruebling.navi.core.network.NotLoggedInException
 import dev.gruebling.navi.core.network.SubsonicApi
+import dev.gruebling.navi.core.network.model.DiscoveryDto
 import dev.gruebling.navi.core.network.model.ListeningStatsDto
 import dev.gruebling.navi.core.network.ok
 import java.net.URLEncoder
@@ -127,4 +132,18 @@ internal fun ListeningStatsDto.toDomain(base: String) = ListeningStats(
         )
     },
     wrappedUrl = wrapped?.let { "$base/${it.trimStart('/')}" },
+    discovery = discovery?.toDomain()?.takeIf { it.weeks.isNotEmpty() },
+)
+
+internal fun DiscoveryDto.toDomain() = Discovery(
+    finalAfterDays = finalAfterDays,
+    sources = sources.map { DiscoverySource(it.source, it.weeks, it.songs, it.kept, it.hitRate, it.pendingWeeks) },
+    weeks = weeks.map { DiscoveryWeek(it.week, it.source, it.final, it.songs, it.kept, it.tried, it.skipped) },
+    keepers = keepers.map {
+        DiscoveryKeeper(
+            song = StatsSong(SongId(it.id), it.title, it.artist, it.album, it.albumId?.let(::AlbumId), it.plays, 0),
+            week = it.week,
+            why = it.why,
+        )
+    },
 )

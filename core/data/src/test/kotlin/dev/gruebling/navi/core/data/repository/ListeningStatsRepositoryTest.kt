@@ -138,4 +138,41 @@ class ListeningStatsRepositoryTest {
         repo.clear()
         assertNull(repo.stats.value)
     }
+
+    @Test
+    fun discoveryScorecardIsMapped() = runTest {
+        server.on("sheet.json", """{"version":1,"user":"sheet","generated":"2026-12-08T12:07","periods":[],
+            "discovery":{"keep_after_days":7,"final_after_days":28,"already_in_library":0,"new_field":true,
+              "sources":[{"source":"lastfm","weeks":1,"songs":25,"kept":4,"tried":20,"skipped":1,"pending_weeks":2,"hit_rate":0.16},
+                         {"source":"deezer","weeks":0,"songs":0,"kept":0,"pending_weeks":1,"hit_rate":null}],
+              "weeks":[{"week":"2026-12-08","source":"deezer","final":false,"typical_plays":0,"songs":25,"kept":0,"tried":0,"skipped":25,"hit_rate":0.0},
+                       {"week":"2026-11-17","source":"lastfm","final":true,"songs":25,"kept":4,"tried":20,"skipped":1}],
+              "seeds":[],
+              "keepers":[{"id":"k1","title":"BESITO","artist":"Judeline","album":"x","album_id":"al1","path":"p","week":"2026-11-24",
+                          "source":"lastfm","plays":3,"plays_in_week":3,"plays_after_week":0,"loved":false,"why":["repeat"],
+                          "seed_artist":null,"via":null}]}}""")
+
+        store.setSiteUrl(statsBase)
+        val d = repo.refresh().getOrThrow().discovery!!
+
+        assertEquals(28, d.finalAfterDays)
+        assertEquals(listOf("lastfm", "deezer"), d.sources.map { it.source })
+        assertEquals(0.16, d.sources[0].hitRate!!, 1e-9)
+        assertNull(d.sources[1].hitRate)
+        assertEquals(listOf("2026-12-08", "2026-11-17"), d.weeks.map { it.week })
+        assertFalse(d.weeks[0].final)
+        assertEquals(25, d.weeks[0].skipped)
+        val keeper = d.keepers.single()
+        assertEquals(SongId("k1"), keeper.song.id)
+        assertEquals("Judeline", keeper.song.artist)
+        assertEquals(listOf("repeat"), keeper.why)
+    }
+
+    @Test
+    fun noDiscoveryWithoutWeeks() = runTest {
+        store.setSiteUrl(statsBase)
+        assertNull(repo.refresh().getOrThrow().discovery)  // older server: no "discovery" key
+        server.on("sheet.json", """{"user":"sheet","periods":[],"discovery":{"sources":[],"weeks":[],"keepers":[]}}""")
+        assertNull(repo.refresh().getOrThrow().discovery)
+    }
 }

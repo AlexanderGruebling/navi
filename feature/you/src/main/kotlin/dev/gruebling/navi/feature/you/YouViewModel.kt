@@ -8,6 +8,7 @@ import dev.gruebling.navi.core.data.repository.ListeningStatsRepository
 import dev.gruebling.navi.core.data.repository.PlaylistRepository
 import dev.gruebling.navi.core.model.ListeningStats
 import dev.gruebling.navi.core.model.Playlist
+import dev.gruebling.navi.core.model.SongId
 import dev.gruebling.navi.core.model.StatsPeriodKind
 import dev.gruebling.navi.core.network.CredentialsSource
 import dev.gruebling.navi.core.playback.PlaybackController
@@ -31,8 +32,12 @@ data class YouUiState(
     val failed: Boolean = false,
     /** The user's automatic "On Repeat" playlist, if the server has one. */
     val onRepeat: Playlist? = null,
+    /** The user's automatic "Keepers" playlist (Weekly Discovery songs that stuck), if the server has one. */
+    val keepers: Playlist? = null,
     /** Index into the period's top songs whose songs are being fetched for playback; -1 = all. */
     val starting: Int? = null,
+    /** Same for the Discovery keepers. */
+    val startingKeeper: Int? = null,
 ) {
     val current get() = stats?.period(period)
 }
@@ -54,7 +59,12 @@ class YouViewModel @Inject constructor(
         repository.enabled,
         playlists.observePlaylists(),
     ) { s, stats, enabled, lists ->
-        s.copy(stats = stats, enabled = enabled, onRepeat = onRepeatOf(lists))
+        s.copy(
+            stats = stats,
+            enabled = enabled,
+            onRepeat = ownList(lists, ON_REPEAT),
+            keepers = ownList(lists, KEEPERS),
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YouUiState(stats = repository.stats.value))
 
     init {
@@ -87,24 +97,40 @@ class YouViewModel @Inject constructor(
         if (top.isEmpty() || local.value.starting != null) return
         local.update { it.copy(starting = index ?: -1) }
         viewModelScope.launch {
-            repository.songs(top.map { it.id }).onSuccess { songs ->
-                if (songs.isNotEmpty()) {
-                    val start = index?.let { i -> songs.indexOfFirst { it.id == top[i].id } }?.coerceAtLeast(0) ?: 0
-                    playback.playSongs(songs, startIndex = start)
-                }
-            }
+            playFrom(top.map { it.id }, index)
             local.update { it.copy(starting = null) }
         }
     }
 
-    /** "On Repeat - <user>" if it exists, else the user's own "On Repeat". */
-    private fun onRepeatOf(lists: List<Playlist>): Playlist? {
+    /** Plays the Discovery keepers, starting at [index] (or from the newest when null). */
+    fun playKeepers(index: Int?) {
+        val keepers = state.value.stats?.discovery?.keepers ?: return
+        if (keepers.isEmpty() || local.value.startingKeeper != null) return
+        local.update { it.copy(startingKeeper = index ?: -1) }
+        viewModelScope.launch {
+            playFrom(keepers.map { it.song.id }, index)
+            local.update { it.copy(startingKeeper = null) }
+        }
+    }
+
+    private suspend fun playFrom(ids: List<SongId>, index: Int?) {
+        repository.songs(ids).onSuccess { songs ->
+            if (songs.isNotEmpty()) {
+                val start = index?.let { i -> songs.indexOfFirst { it.id == ids[i] } }?.coerceAtLeast(0) ?: 0
+                playback.playSongs(songs, startIndex = start)
+            }
+        }
+    }
+
+    /** "<name> - <user>" if it exists, else the user's own "<name>". */
+    private fun ownList(lists: List<Playlist>, name: String): Playlist? {
         val user = credentials.current()?.username ?: return null
-        return lists.firstOrNull { it.name.equals("$ON_REPEAT - $user", ignoreCase = true) }
-            ?: lists.firstOrNull { it.name.equals(ON_REPEAT, ignoreCase = true) && it.owner == user }
+        return lists.firstOrNull { it.name.equals("$name - $user", ignoreCase = true) }
+            ?: lists.firstOrNull { it.name.equals(name, ignoreCase = true) && it.owner == user }
     }
 
     private companion object {
         const val ON_REPEAT = "On Repeat"
+        const val KEEPERS = "Keepers"
     }
 }

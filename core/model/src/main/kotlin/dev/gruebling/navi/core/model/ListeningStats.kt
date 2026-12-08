@@ -8,6 +8,8 @@ data class ListeningStats(
     val periods: List<StatsPeriod>,
     /** Full URL of the user's Wrapped page; null until it exists. */
     val wrappedUrl: String?,
+    /** Weekly Discovery scorecard; null when the user has no Weekly Discovery weeks (or an older server). */
+    val discovery: Discovery? = null,
 ) {
     fun period(kind: StatsPeriodKind): StatsPeriod? = periods.firstOrNull { it.kind == kind }
 }
@@ -59,4 +61,48 @@ data class StatsArtist(
     val minutes: Int,
     val songs: Int,
     val topSong: String?,
+)
+
+/**
+ * Which Weekly Discovery picks stuck (homelab `wrapped --app`, "discovery"). A pick is kept when the user loved it,
+ * put it in an own playlist, played it after its week, or replayed it more than the week's typical song. A week's
+ * numbers are final [finalAfterDays] after it arrived; [sources] only sum final weeks.
+ */
+data class Discovery(
+    val finalAfterDays: Int,
+    val sources: List<DiscoverySource>,
+    /** Newest first. */
+    val weeks: List<DiscoveryWeek>,
+    /** Newest week first. */
+    val keepers: List<DiscoveryKeeper>,
+)
+
+data class DiscoverySource(
+    /** "lastfm", "deezer", … */
+    val source: String,
+    /** Final weeks only. */
+    val weeks: Int,
+    val songs: Int,
+    val kept: Int,
+    /** kept / songs of the final weeks; null before the first final week. */
+    val hitRate: Double?,
+    val pendingWeeks: Int,
+)
+
+data class DiscoveryWeek(
+    /** ISO date the week's playlist arrived. */
+    val week: String,
+    val source: String,
+    val final: Boolean,
+    val songs: Int,
+    val kept: Int,
+    val tried: Int,
+    val skipped: Int,
+)
+
+data class DiscoveryKeeper(
+    val song: StatsSong,
+    val week: String,
+    /** "loved", "playlist", "after_week", "repeat". */
+    val why: List<String>,
 )
