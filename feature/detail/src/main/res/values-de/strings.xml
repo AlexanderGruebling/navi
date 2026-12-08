@@ -88,4 +88,24 @@
         <item quantity="one">%1$d Wiedergabe · Geschichte ab %2$d</item>
         <item quantity="other">%1$d Wiedergaben · Geschichte ab %2$d</item>
     </plurals>
+    <string name="milestones_title">Meilensteine</string>
+    <string name="milestones_newest_first">Neueste zuerst</string>
+    <string name="milestone_plays">%1$s Mal gehört</string>
+    <plurals name="milestone_back_after">
+        <item quantity="one">Zurück nach %d Tag</item>
+        <item quantity="other">Zurück nach %d Tagen</item>
+    </plurals>
+    <plurals name="milestone_streak">
+        <item quantity="one">%d Woche deine Nummer 1</item>
+        <item quantity="other">%d Wochen in Folge deine Nummer 1</item>
+    </plurals>
+    <plurals name="milestone_fast">
+        <item quantity="one">20 Mal in %d Tag</item>
+        <item quantity="other">20 Mal in %d Tagen</item>
+    </plurals>
+    <string name="milestone_fast_same_day">20 Mal am ersten Tag</string>
+    <string name="milestone_year">Ein Jahr seit dem ersten Mal</string>
+    <string name="milestone_half_year">Ein halbes Jahr seit dem ersten Mal</string>
+    <string name="milestone_with">mit %1$s</string>
+    <string name="milestone_started_with">Angefangen mit %1$s</string>
 </resources>

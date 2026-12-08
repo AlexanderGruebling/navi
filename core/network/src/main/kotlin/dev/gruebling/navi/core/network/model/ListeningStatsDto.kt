@@ -16,6 +16,94 @@ data class ListeningStatsDto(
     val discovery: DiscoveryDto? = null,
     /** Habits per weekday slot for Home's "Around now" card; null when the server has no history for the user. */
     @SerialName("around_now") val aroundNow: AroundNowDto? = null,
+    /** Songs the user loved once and left alone, for the "Rediscover" playlist and Home card (since 2026-12-08). */
+    val rediscover: RediscoverDto? = null,
+    /** Milestones of the last 7 days for Home, newest first (since 2026-12-08). */
+    val moments: List<MilestoneDto> = emptyList(),
+)
+
+@Serializable
+data class RediscoverDto(
+    /** Name of the server playlist built from [songs]. */
+    val playlist: String = "Rediscover",
+    @SerialName("quiet_days") val quietDays: Int = 30,
+    /** Grouped by [RediscoverSongDto.era], oldest era first. */
+    val songs: List<RediscoverSongDto> = emptyList(),
+    val eras: List<RediscoverEraDto> = emptyList(),
+    val artists: Int = 0,
+)
+
+@Serializable
+data class RediscoverSongDto(
+    val id: String,
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    @SerialName("album_id") val albumId: String? = null,
+    val plays: Int = 0,
+    /** ISO date of the last play. */
+    val last: String = "",
+    @SerialName("quiet_days") val quietDays: Int = 0,
+    /** "2026-06": the month the song was played most. */
+    val era: String = "",
+)
+
+@Serializable
+data class RediscoverEraDto(
+    val month: String,
+    val artists: List<NamedArtistDto> = emptyList(),
+    val songs: Int = 0,
+    @SerialName("quiet_min") val quietMin: Int = 0,
+    @SerialName("quiet_max") val quietMax: Int = 0,
+)
+
+@Serializable
+data class NamedArtistDto(
+    val id: String? = null,
+    val name: String = "",
+)
+
+/** A milestone: in the stats file's `moments` (Home) and in each artist journey's `milestones`. */
+@Serializable
+data class MilestoneDto(
+    /** Stable, for remembering that the user dismissed it. */
+    val id: String,
+    /** "total", "hours", "artist_plays", "comeback", "streak", "fast_start" or "anniversary". */
+    val kind: String,
+    /** Plays, hours, days away (comeback), weeks (streak), days to 20 plays (fast_start) or months (anniversary). */
+    val value: Int,
+    /** Local date and time, e.g. "2026-12-08T18:53". */
+    val at: String,
+    val song: MilestoneSongDto? = null,
+    val artist: NamedArtistDto? = null,
+    /** Comebacks on the same day, grouped. */
+    val artists: List<NamedArtistDto> = emptyList(),
+    /** The artist's first play. */
+    val first: MilestoneFirstDto? = null,
+    /** artist_plays: days since the first play. */
+    val days: Int? = null,
+    /** Monday of [weeks]' first entry: the artist's plays per week, for the dot strip. */
+    @SerialName("week_start") val weekStart: String? = null,
+    val weeks: List<Int> = emptyList(),
+    @SerialName("weeks_offset") val weeksOffset: Int = 0,
+    /** What "play" starts: the milestone's song first, then the artist's most played. */
+    @SerialName("song_ids") val songIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class MilestoneSongDto(
+    val id: String,
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    @SerialName("album_id") val albumId: String? = null,
+)
+
+@Serializable
+data class MilestoneFirstDto(
+    val date: String = "",
+    val title: String = "",
+    @SerialName("song_id") val songId: String = "",
 )
 
 @Serializable

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import dev.gruebling.navi.core.model.ArtistJourney
 import dev.gruebling.navi.core.model.JourneyShape
 import dev.gruebling.navi.core.model.JourneySong
+import dev.gruebling.navi.core.model.Milestone
+import dev.gruebling.navi.core.model.MilestoneKind
 import dev.gruebling.navi.core.model.JourneySource
 import dev.gruebling.navi.core.ui.component.AccentPlayButton
 import dev.gruebling.navi.core.ui.component.MonoLabel
@@ -128,6 +131,7 @@ internal fun JourneySection(journey: ArtistJourney, today: LocalDate = LocalDate
             }
             WeekStrip(journey, locale)
         }
+        if (journey.milestones.isNotEmpty()) Milestones(journey.milestones, today, locale)
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val rank = journey.rankMonth ?: journey.rankYear
             Tile(number(journey.plays, locale), stringResource(R.string.journey_plays), Modifier.weight(1f))
@@ -343,20 +347,25 @@ private fun WeekStrip(journey: ArtistJourney, locale: Locale) {
         }
     }
     val peakDate = dateOf(peak).format(dayMonth).mono()
+    val marked = remember(journey, perColumn) { journey.milestoneWeeks.map { it / perColumn }.toSet() }
     val description = stringResource(
         R.string.journey_strip_description, journey.start.date.format(dayMonth), peakDate, max,
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(10.dp).semantics { contentDescription = description }) {
+        Canvas(Modifier.fillMaxWidth().height(if (marked.isEmpty()) 10.dp else 18.dp).semantics { contentDescription = description }) {
             val step = size.width / columns.size
             val r = minOf(4.dp.toPx(), step * 0.4f)
+            // A milestone in that week: a small red mark under its dot (the dot's own red stays the peak).
+            marked.forEach { i ->
+                drawCircle(accent, minOf(1.5.dp.toPx(), r), Offset(step * (i + 0.5f), size.height - 1.5.dp.toPx()))
+            }
             columns.forEachIndexed { i, plays ->
                 val color = when {
                     i == peak -> accent
                     plays == 0 -> NaviColors.Surface3
                     else -> lerp(DimDot, NaviColors.White, sqrt(plays / max.toFloat()))
                 }
-                drawCircle(color, r, Offset(step * (i + 0.5f), size.height / 2))
+                drawCircle(color, r, Offset(step * (i + 0.5f), 5.dp.toPx()))
             }
         }
         // Labels start at their column's dot (the last one ends at the right edge) and skip any that would overlap.
@@ -514,3 +523,68 @@ private val SentenceStyle @Composable get() = MaterialTheme.typography.bodyLarge
 private val DimDot = Color(0xFF555555)
 private const val MAX_COLUMNS = 40
 private const val TOP_SONGS = 5
+
+/** "Milestones": what happened with this artist, newest first; the last week's in white with a red dot. */
+@Composable
+private fun Milestones(milestones: List<Milestone>, today: LocalDate, locale: Locale) {
+    val dayMonth = pattern(locale, "dMMM")
+    Card(spacing = 0.dp) {
+        Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.milestones_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            MonoLabel(stringResource(R.string.milestones_newest_first), color = NaviColors.TextTertiary)
+        }
+        milestones.take(MAX_MILESTONES).forEachIndexed { i, m ->
+            if (i > 0) HorizontalDivider(color = NaviColors.Surface3)
+            val day = m.at.toLocalDate()
+            val fresh = !day.isBefore(today.minusDays(6))
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                MonoLabel(
+                    when (day) {
+                        today -> stringResource(R.string.journey_today)
+                        today.minusDays(1) -> stringResource(R.string.journey_yesterday)
+                        else -> day.format(dayMonth).mono()
+                    },
+                    Modifier.width(72.dp),
+                    color = if (fresh) NaviColors.White else NaviColors.TextTertiary,
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(milestoneTitle(m, locale), style = MaterialTheme.typography.titleSmall)
+                    milestoneSub(m, locale)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = NaviColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (fresh) Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            }
+        }
+    }
+}
+
+@Composable
+private fun milestoneTitle(m: Milestone, locale: Locale): String = when (m.kind) {
+    MilestoneKind.ArtistPlays -> stringResource(R.string.milestone_plays, number(m.value, locale))
+    MilestoneKind.Comeback -> pluralStringResource(R.plurals.milestone_back_after, m.value, m.value)
+    MilestoneKind.Streak -> pluralStringResource(R.plurals.milestone_streak, m.value, m.value)
+    MilestoneKind.FastStart ->
+        if (m.value == 0) stringResource(R.string.milestone_fast_same_day)
+        else pluralStringResource(R.plurals.milestone_fast, m.value, m.value)
+    MilestoneKind.Anniversary ->
+        if (m.value >= 12) stringResource(R.string.milestone_year) else stringResource(R.string.milestone_half_year)
+    MilestoneKind.TotalPlays, MilestoneKind.Hours -> number(m.value, locale)
+}
+
+@Composable
+private fun milestoneSub(m: Milestone, locale: Locale): String? {
+    val song = m.song?.title
+    return when (m.kind) {
+        MilestoneKind.Comeback -> song?.let { stringResource(R.string.milestone_with, it) }
+        MilestoneKind.Streak -> null
+        MilestoneKind.Anniversary -> m.firstTitle?.let { stringResource(R.string.milestone_started_with, it) }
+        else -> song
+    }
+}
+
+private const val MAX_MILESTONES = 8

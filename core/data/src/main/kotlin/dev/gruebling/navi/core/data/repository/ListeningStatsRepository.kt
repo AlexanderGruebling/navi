@@ -23,7 +23,13 @@ import dev.gruebling.navi.core.model.JourneySong
 import dev.gruebling.navi.core.model.JourneySource
 import dev.gruebling.navi.core.model.JourneyStart
 import dev.gruebling.navi.core.model.ListeningStats
+import dev.gruebling.navi.core.model.Milestone
+import dev.gruebling.navi.core.model.MilestoneKind
+import dev.gruebling.navi.core.model.NamedArtist
 import dev.gruebling.navi.core.model.PlaylistId
+import dev.gruebling.navi.core.model.Rediscover
+import dev.gruebling.navi.core.model.RediscoverEra
+import dev.gruebling.navi.core.model.RediscoverSong
 import dev.gruebling.navi.core.model.Song
 import dev.gruebling.navi.core.model.SongId
 import dev.gruebling.navi.core.model.StatsArtist
@@ -40,9 +46,14 @@ import dev.gruebling.navi.core.network.model.ArtistJourneyDto
 import dev.gruebling.navi.core.network.model.ArtistJourneysDto
 import dev.gruebling.navi.core.network.model.DiscoveryDto
 import dev.gruebling.navi.core.network.model.ListeningStatsDto
+import dev.gruebling.navi.core.network.model.MilestoneDto
+import dev.gruebling.navi.core.network.model.NamedArtistDto
+import dev.gruebling.navi.core.network.model.RediscoverDto
 import dev.gruebling.navi.core.network.ok
 import java.net.URLEncoder
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
@@ -145,6 +156,17 @@ class ListeningStatsRepository @Inject constructor(
         wanted.mapNotNull { all[it]?.toDomain() }
     }
 
+    /** Ids of the logged-in user's dismissed Home milestones. */
+    val dismissedMoments: Flow<Set<String>> = store.dismissedMoments.map { all ->
+        val prefix = (credentials.current()?.username ?: return@map emptySet()) + "/"
+        all.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.toSet()
+    }
+
+    suspend fun dismissMoment(id: String) {
+        val user = credentials.current()?.username ?: return
+        store.dismissMoment(user, id, latest.value?.moments.orEmpty().map { it.id }.toSet())
+    }
+
     suspend fun setSiteUrl(url: String) {
         store.setSiteUrl(url)
         latest.value = null
@@ -196,7 +218,47 @@ internal fun ListeningStatsDto.toDomain(base: String) = ListeningStats(
         if (s.day !in 0..6) return@mapNotNull null
         AroundSlot(WeekSlot(s.day + 1, part), s.pick?.toDomain(), s.also.mapNotNull { it.toDomain() })
     },
+    rediscover = rediscover?.let { runCatching { it.toDomain() }.getOrNull() },
+    moments = moments.mapNotNull { it.toDomain() },
 )
+
+internal fun RediscoverDto.toDomain() = Rediscover(
+    playlistName = playlist,
+    quietDays = quietDays,
+    songs = songs.map {
+        RediscoverSong(
+            song = StatsSong(SongId(it.id), it.title, it.artist, it.album, it.albumId?.let(::AlbumId), it.plays, 0),
+            last = LocalDate.parse(it.last),
+            quietDays = it.quietDays,
+            era = YearMonth.parse(it.era),
+        )
+    },
+    eras = eras.map { e ->
+        RediscoverEra(YearMonth.parse(e.month), e.artists.map { it.toDomain() }, e.songs, e.quietMin, e.quietMax)
+    },
+    artists = artists,
+)
+
+private fun NamedArtistDto.toDomain() = NamedArtist(id?.let(::ArtistId), name)
+
+/** Unknown kinds and unreadable dates are left out (null), so a newer server can add kinds. */
+internal fun MilestoneDto.toDomain(): Milestone? = runCatching {
+    Milestone(
+        id = id,
+        kind = MilestoneKind.of(kind) ?: return null,
+        value = value,
+        at = LocalDateTime.parse(at),
+        song = song?.let { StatsSong(SongId(it.id), it.title, it.artist, it.album, it.albumId?.let(::AlbumId), 0, 0) },
+        artist = artist?.toDomain(),
+        artists = artists.map { it.toDomain() },
+        firstDate = first?.date?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
+        firstTitle = first?.title?.ifBlank { null },
+        days = days,
+        weeks = weeks,
+        weekStart = weekStart?.let(LocalDate::parse)?.plusWeeks(weeksOffset.toLong()),
+        songIds = songIds.map(::SongId),
+    )
+}.getOrNull()
 
 internal fun DiscoveryDto.toDomain() = Discovery(
     finalAfterDays = finalAfterDays,
@@ -255,6 +317,7 @@ private fun ArtistJourneyDto.toDomain(): ArtistJourney {
         songsInLibrary = songsTotal,
         loved = loved,
         topSongs = topSongs.map { JourneySong(SongId(it.id), it.title, it.album, it.albumId?.let(::AlbumId), it.plays) },
+        milestones = milestones.mapNotNull { it.toDomain() },
     )
 }
 

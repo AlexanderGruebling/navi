@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +26,20 @@ class ListeningStatsStore @Inject constructor(
         dataStore.edit { it[SITE_URL] = url.trim() }
     }
 
+    /** Home milestones the user dismissed, as "<user>/<milestone id>". */
+    val dismissedMoments: Flow<Set<String>> = dataStore.data.map { it[DISMISSED].orEmpty() }.distinctUntilChanged()
+
+    /** Dismisses [key] and forgets keys of [user] that are no longer in [current], so the set stays small. */
+    suspend fun dismissMoment(user: String, key: String, current: Set<String>) {
+        dataStore.edit { p ->
+            val prefix = "$user/"
+            val kept = p[DISMISSED].orEmpty().filter { !it.startsWith(prefix) || it.removePrefix(prefix) in current }
+            p[DISMISSED] = kept.toSet() + (prefix + key)
+        }
+    }
+
     companion object {
+        private val DISMISSED = stringSetPreferencesKey("dismissed_moments")
         const val DEFAULT_URL = "https://wrapped.gruebling.dev"
         private val SITE_URL = stringPreferencesKey("listening_stats_url")
     }

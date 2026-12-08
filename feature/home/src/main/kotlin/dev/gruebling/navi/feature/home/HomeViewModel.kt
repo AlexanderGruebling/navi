@@ -14,6 +14,8 @@ import dev.gruebling.navi.core.model.AroundItem
 import dev.gruebling.navi.core.model.AroundSlot
 import dev.gruebling.navi.core.model.AroundTarget
 import dev.gruebling.navi.core.model.ListeningStats
+import dev.gruebling.navi.core.model.Milestone
+import dev.gruebling.navi.core.model.Rediscover
 import dev.gruebling.navi.core.model.NewRelease
 import dev.gruebling.navi.core.model.Playlist
 import dev.gruebling.navi.core.model.PlaylistGroup
@@ -24,6 +26,7 @@ import dev.gruebling.navi.core.data.session.SessionState
 import dev.gruebling.navi.core.playback.PlaybackController
 import dev.gruebling.navi.core.data.util.NetworkMonitor
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
@@ -62,13 +65,25 @@ data class AroundEntry(val item: AroundItem, val coverArtId: String?)
 @Immutable
 data class AroundNowCard(val slot: AroundSlot, val pick: AroundEntry, val also: ImmutableList<AroundEntry>)
 
+/** Home's "From your past" card: the automatic Rediscover playlist, when the server has one with enough songs. */
+@Immutable
+data class RediscoverCard(
+    val rediscover: Rediscover,
+    /** The server playlist of that name; null until the library knows it (play then uses the song list). */
+    val playlistId: PlaylistId?,
+    val coverArtId: String?,
+)
+
 /** Home's "New releases" row: the newest releases, unseen first. Empty = the row is hidden. */
 @Immutable
 data class NewReleasesRow(val releases: ImmutableList<NewRelease> = persistentListOf(), val unseen: Int = 0)
 
 @Immutable
 data class HomeUiState(
+    /** The newest milestone the user hasn't dismissed; null = no card. */
+    val moment: Milestone? = null,
     val aroundNow: AroundNowCard? = null,
+    val rediscover: RediscoverCard? = null,
     val newReleases: NewReleasesRow = NewReleasesRow(),
     val playlistSections: ImmutableList<PlaylistSection> = persistentListOf(),
     val albumSections: ImmutableList<AlbumSection> = persistentListOf(),
@@ -132,20 +147,31 @@ class HomeViewModel @Inject constructor(
         aroundNowCard(stats, slot, playlistList.associate { it.id to it.coverArt?.value })
     }
 
+    private val momentCard = combine(listening.stats, listening.dismissedMoments) { stats, dismissed ->
+        currentMoment(stats, dismissed, LocalDate.now())
+    }
+
+    private val rediscoverCard = combine(listening.stats, playlists.observePlaylists()) { stats, playlistList ->
+        rediscoverCard(stats, playlistList)
+    }
+
     val state: StateFlow<HomeUiState> = combine(
         playlists.observePlaylists(),
         albumSections,
         combine(refreshing, refreshFailed, hasNetwork, ::Triple),
         session.state,
-        combine(releaseRow, aroundCard, ::Pair),
-    ) { playlistList, albumList, (isRefreshing, failed, online), sessionState, (releases, around) ->
+        combine(releaseRow, aroundCard, momentCard, rediscoverCard, ::Personal),
+    ) { playlistList, albumList, (isRefreshing, failed, online), sessionState, personal ->
+        val (releases, around, moment, rediscover) = personal
         val login = sessionState as? SessionState.LoggedIn
         val sections = playlistList.groupBy { it.group }
             .toSortedMap(compareBy { it.ordinal })
             .map { (group, items) -> PlaylistSection(group, items.toImmutableList()) }
             .toImmutableList()
         HomeUiState(
+            moment = moment,
             aroundNow = around,
+            rediscover = rediscover,
             newReleases = releases,
             playlistSections = sections,
             albumSections = albumList,
@@ -197,6 +223,31 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** Play on a milestone: its song first, then the artist's most played. Total plays / hours: that one song. */
+    fun playMoment(moment: Milestone) {
+        val ids = moment.songIds.ifEmpty { listOfNotNull(moment.song?.id) }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val songs = listening.songs(ids).getOrNull().orEmpty()
+            if (songs.isNotEmpty()) playback.playSongs(songs)
+        }
+    }
+
+    fun dismissMoment(moment: Milestone) {
+        viewModelScope.launch { listening.dismissMoment(moment.id) }
+    }
+
+    /** The server playlist when the library has it (keeps its order), else the songs from the stats file. */
+    fun playRediscover() {
+        val card = state.value.rediscover ?: return
+        val id = card.playlistId
+        if (id != null) return playPlaylist(id)
+        viewModelScope.launch {
+            val songs = listening.songs(card.rediscover.songs.map { it.song.id }).getOrNull().orEmpty()
+            if (songs.isNotEmpty()) playback.playSongs(songs)
+        }
+    }
+
     /** Play on the "Around now" card: a playlist as it is; for an artist the server's queue (this slot's songs first). */
     fun playAround(item: AroundItem) {
         when (val target = item.target) {
@@ -210,6 +261,26 @@ class HomeViewModel @Inject constructor(
 }
 
 private const val SLOT_TICK_SLACK_MS = 1_000L
+
+/** How long a milestone stays on Home (the server sends a week's worth; this guards a stale file). */
+private const val MOMENT_DAYS = 7L
+
+private data class Personal(
+    val releases: NewReleasesRow,
+    val around: AroundNowCard?,
+    val moment: Milestone?,
+    val rediscover: RediscoverCard?,
+)
+
+/** The newest milestone of the last week that the user hasn't dismissed (the server sends them newest first). */
+internal fun currentMoment(stats: ListeningStats?, dismissed: Set<String>, today: LocalDate): Milestone? =
+    stats?.moments?.firstOrNull { it.id !in dismissed && !it.at.toLocalDate().isBefore(today.minusDays(MOMENT_DAYS - 1)) }
+
+internal fun rediscoverCard(stats: ListeningStats?, playlistList: List<Playlist>): RediscoverCard? {
+    val rediscover = stats?.rediscover?.takeIf { it.worthShowing } ?: return null
+    val playlist = playlistList.firstOrNull { it.name.equals(rediscover.playlistName, ignoreCase = true) }
+    return RediscoverCard(rediscover, playlist?.id, playlist?.coverArt?.value)
+}
 
 /**
  * The card for [slot]: its pick and the rest, or null when the slot has no habit (or the stats aren't loaded).

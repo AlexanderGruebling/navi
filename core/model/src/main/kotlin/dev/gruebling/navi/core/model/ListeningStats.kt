@@ -12,6 +12,10 @@ data class ListeningStats(
     val discovery: Discovery? = null,
     /** Home's "Around now" habits; empty when the server sent none. */
     val aroundNow: List<AroundSlot> = emptyList(),
+    /** Songs the user loved once and left alone; null when the server sent none. */
+    val rediscover: Rediscover? = null,
+    /** Milestones of the last 7 days, newest first: Home shows the first one the user hasn't dismissed. */
+    val moments: List<Milestone> = emptyList(),
 ) {
     fun period(kind: StatsPeriodKind): StatsPeriod? = periods.firstOrNull { it.kind == kind }
 }
