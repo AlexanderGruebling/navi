@@ -8,6 +8,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.gruebling.navi.core.data.di.ApplicationScope
 import dev.gruebling.navi.core.data.repository.LyricsRepository
 import dev.gruebling.navi.core.data.repository.PlaylistRepository
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.playback.PlaybackController
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +53,12 @@ class DebugPlaybackReceiver : BroadcastReceiver() {
                 playlists.refreshPlaylist(playlist.id)
                 val songs = playlists.observePlaylist(playlist.id).first()?.songs.orEmpty()
                 Log.i(TAG, "playing '${playlist.name}' (${songs.size} songs)")
-                playback.playSongs(songs, startIndex = intent.getIntExtra("index", 0), shuffle = intent.getBooleanExtra("shuffle", false))
+                playback.playSongs(
+                    songs,
+                    startIndex = intent.getIntExtra("index", 0),
+                    shuffle = intent.getBooleanExtra("shuffle", false),
+                    source = PlaySource(PlaySource.Kind.Playlist, playlist.id.value),
+                )
             }
             "navi.debug.LYRICS_SCAN" -> {
                 val name = intent.getStringExtra("name") ?: return

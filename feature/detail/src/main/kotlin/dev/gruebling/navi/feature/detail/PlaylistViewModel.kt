@@ -10,6 +10,7 @@ import dev.gruebling.navi.core.data.repository.PlaylistRepository
 import dev.gruebling.navi.core.download.Downloads
 import dev.gruebling.navi.core.model.DownloadTarget
 import dev.gruebling.navi.core.model.EnqueuePosition
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.model.PlaylistDetail
 import dev.gruebling.navi.core.model.PlaylistId
 import dev.gruebling.navi.core.model.Song
@@ -118,13 +119,13 @@ class PlaylistViewModel @AssistedInject constructor(
     fun play(index: Int) {
         interacted = true
         val songs = shown.value.orEmpty()
-        if (songs.isNotEmpty()) playback.playSongs(songs, startIndex = index)
+        if (songs.isNotEmpty()) playback.playSongs(songs, startIndex = index, source = PlaySource(PlaySource.Kind.Playlist, id.value))
     }
 
     fun shuffle() {
         interacted = true
         val songs = shown.value.orEmpty()
-        if (songs.isNotEmpty()) playback.playSongs(songs, shuffle = true)
+        if (songs.isNotEmpty()) playback.playSongs(songs, shuffle = true, source = PlaySource(PlaySource.Kind.Playlist, id.value))
     }
 
     fun download() = viewModelScope.toggleDownload(downloads, target)

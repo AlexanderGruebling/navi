@@ -16,6 +16,7 @@ import dev.gruebling.navi.core.database.entity.ArtistInfoEntity
 import dev.gruebling.navi.core.database.entity.ArtistSimilarEntity
 import dev.gruebling.navi.core.database.entity.ArtistTopSongEntity
 import dev.gruebling.navi.core.database.entity.NewReleaseEntity
+import dev.gruebling.navi.core.database.entity.PendingPlayEventEntity
 import dev.gruebling.navi.core.database.entity.PendingScrobbleEntity
 import dev.gruebling.navi.core.database.entity.QueueItemEntity
 import dev.gruebling.navi.core.database.entity.QueueStateEntity
@@ -44,10 +45,12 @@ import dev.gruebling.navi.core.database.entity.SongEntity
         QueueStateEntity::class,
         PendingScrobbleEntity::class,
         NewReleaseEntity::class,
+        PendingPlayEventEntity::class,
     ],
-    version = 7,
-    // 6 -> 7 only adds the albums.created index: keep the queue, pending scrobbles and playlist prefs.
-    autoMigrations = [AutoMigration(from = 6, to = 7)],
+    version = 8,
+    // 6 -> 7 only adds the albums.created index, 7 -> 8 the queue's play source and pending_play_events:
+    // keep the queue, pending scrobbles and playlist prefs.
+    autoMigrations = [AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)],
     exportSchema = true,
 )
 abstract class NaviDatabase : RoomDatabase() {

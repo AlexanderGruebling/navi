@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gruebling.navi.core.data.repository.ListeningStatsRepository
 import dev.gruebling.navi.core.data.repository.PlaylistRepository
 import dev.gruebling.navi.core.model.ListeningStats
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.model.Playlist
 import dev.gruebling.navi.core.model.SongId
 import dev.gruebling.navi.core.model.StatsPeriodKind
@@ -97,7 +98,7 @@ class YouViewModel @Inject constructor(
         if (top.isEmpty() || local.value.starting != null) return
         local.update { it.copy(starting = index ?: -1) }
         viewModelScope.launch {
-            playFrom(top.map { it.id }, index)
+            playFrom(top.map { it.id }, index, "top_songs")
             local.update { it.copy(starting = null) }
         }
     }
@@ -108,16 +109,16 @@ class YouViewModel @Inject constructor(
         if (keepers.isEmpty() || local.value.startingKeeper != null) return
         local.update { it.copy(startingKeeper = index ?: -1) }
         viewModelScope.launch {
-            playFrom(keepers.map { it.song.id }, index)
+            playFrom(keepers.map { it.song.id }, index, "keepers")
             local.update { it.copy(startingKeeper = null) }
         }
     }
 
-    private suspend fun playFrom(ids: List<SongId>, index: Int?) {
+    private suspend fun playFrom(ids: List<SongId>, index: Int?, what: String) {
         repository.songs(ids).onSuccess { songs ->
             if (songs.isNotEmpty()) {
                 val start = index?.let { i -> songs.indexOfFirst { it.id == ids[i] } }?.coerceAtLeast(0) ?: 0
-                playback.playSongs(songs, startIndex = start)
+                playback.playSongs(songs, startIndex = start, source = PlaySource(PlaySource.Kind.You, what))
             }
         }
     }

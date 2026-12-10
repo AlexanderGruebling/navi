@@ -11,6 +11,7 @@ import dev.gruebling.navi.core.model.Album
 import dev.gruebling.navi.core.model.Artist
 import dev.gruebling.navi.core.model.CatalogRelease
 import dev.gruebling.navi.core.model.GetItStatus
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.model.SearchResults
 import dev.gruebling.navi.core.model.Song
 import dev.gruebling.navi.core.playback.PlaybackController
@@ -163,7 +164,7 @@ class SearchViewModel @Inject constructor(
 
     fun playSong(index: Int) {
         val songs = state.value.songs
-        if (index in songs.indices) playback.playSongs(songs, startIndex = index)
+        if (index in songs.indices) playback.playSongs(songs, startIndex = index, source = PlaySource(PlaySource.Kind.Search))
     }
 
     private companion object {

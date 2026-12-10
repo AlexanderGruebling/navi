@@ -11,6 +11,7 @@ import dev.gruebling.navi.core.download.Downloads
 import dev.gruebling.navi.core.model.AlbumId
 import dev.gruebling.navi.core.model.DownloadTarget
 import dev.gruebling.navi.core.model.EnqueuePosition
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.playback.PlaybackController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -73,14 +74,14 @@ class AlbumViewModel @AssistedInject constructor(
     fun play(index: Int) {
         viewModelScope.launch {
             val songs = detail.first()?.songs.orEmpty()
-            if (songs.isNotEmpty()) playback.playSongs(songs, startIndex = index)
+            if (songs.isNotEmpty()) playback.playSongs(songs, startIndex = index, source = PlaySource(PlaySource.Kind.Album, id.value))
         }
     }
 
     fun shuffle() {
         viewModelScope.launch {
             val songs = detail.first()?.songs.orEmpty()
-            if (songs.isNotEmpty()) playback.playSongs(songs, shuffle = true)
+            if (songs.isNotEmpty()) playback.playSongs(songs, shuffle = true, source = PlaySource(PlaySource.Kind.Album, id.value))
         }
     }
 

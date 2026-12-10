@@ -5,6 +5,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import dev.gruebling.navi.core.database.entity.QueueItemEntity
 import dev.gruebling.navi.core.database.entity.SongEntity
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.model.ReplayGain
 import dev.gruebling.navi.core.model.Song
 
@@ -14,14 +15,16 @@ object MediaItems {
     private const val EXTRA_ARTIST_ID = "artistId"
     private const val EXTRA_COVER_ART = "coverArt"
     private const val EXTRA_FROM_MIX = "fromMix"
+    private const val EXTRA_SOURCE_KIND = "sourceKind"
+    private const val EXTRA_SOURCE_ID = "sourceId"
     private const val EXTRA_RG_TRACK_GAIN = "rgTrackGain"
     private const val EXTRA_RG_ALBUM_GAIN = "rgAlbumGain"
     private const val EXTRA_RG_TRACK_PEAK = "rgTrackPeak"
     private const val EXTRA_RG_ALBUM_PEAK = "rgAlbumPeak"
     const val ARTWORK_SIZE = 600
 
-    /** [fromMix]: added by an instant mix (see MixExtender). */
-    fun fromSong(song: Song, fromMix: Boolean = false): MediaItem = build(
+    /** [fromMix]: added by an instant mix (see MixExtender). [source]: where it was played from (player events). */
+    fun fromSong(song: Song, fromMix: Boolean = false, source: PlaySource? = null): MediaItem = build(
         songId = song.id.value,
         title = song.title,
         artist = song.artist,
@@ -32,6 +35,7 @@ object MediaItems {
         durationMs = song.durationSec * 1000L,
         fromMix = fromMix,
         replayGain = song.replayGain,
+        source = source ?: if (fromMix) PlaySource.Mix else null,
     )
 
     fun fromEntity(song: SongEntity): MediaItem = build(
@@ -43,6 +47,7 @@ object MediaItems {
         item.songId, item.title, item.artist, item.album, item.albumId, item.artistId, item.coverArt, item.durationMs,
         item.fromMix,
         ReplayGain(item.rgTrackGain, item.rgAlbumGain, item.rgTrackPeak, item.rgAlbumPeak),
+        PlaySource.Kind.fromWire(item.sourceKind)?.let { PlaySource(it, item.sourceId) },
     )
 
     fun toQueue(position: Int, item: MediaItem): QueueItemEntity {
@@ -58,6 +63,8 @@ object MediaItems {
             coverArt = m.extras?.getString(EXTRA_COVER_ART),
             durationMs = m.durationMs ?: 0L,
             fromMix = isFromMix(item),
+            sourceKind = source(item)?.kind?.wire,
+            sourceId = source(item)?.id,
         ).let { entity ->
             val rg = replayGain(item) ?: return@let entity
             entity.copy(rgTrackGain = rg.trackGain, rgAlbumGain = rg.albumGain, rgTrackPeak = rg.trackPeak, rgAlbumPeak = rg.albumPeak)
@@ -71,6 +78,12 @@ object MediaItems {
     fun albumId(item: MediaItem): String? = item.mediaMetadata.extras?.getString(EXTRA_ALBUM_ID)
     fun artistId(item: MediaItem): String? = item.mediaMetadata.extras?.getString(EXTRA_ARTIST_ID)
     fun isFromMix(item: MediaItem): Boolean = item.mediaMetadata.extras?.getBoolean(EXTRA_FROM_MIX) == true
+
+    fun source(item: MediaItem): PlaySource? {
+        val extras = item.mediaMetadata.extras ?: return null
+        val kind = PlaySource.Kind.fromWire(extras.getString(EXTRA_SOURCE_KIND)) ?: return null
+        return PlaySource(kind, extras.getString(EXTRA_SOURCE_ID))
+    }
 
     fun replayGain(item: MediaItem): ReplayGain? {
         val extras = item.mediaMetadata.extras ?: return null
@@ -94,12 +107,17 @@ object MediaItems {
         durationMs: Long,
         fromMix: Boolean = false,
         replayGain: ReplayGain? = null,
+        source: PlaySource? = null,
     ): MediaItem {
         val extras = Bundle().apply {
             putString(EXTRA_ALBUM_ID, albumId)
             putString(EXTRA_ARTIST_ID, artistId)
             putString(EXTRA_COVER_ART, coverArt)
             if (fromMix) putBoolean(EXTRA_FROM_MIX, true)
+            source?.let {
+                putString(EXTRA_SOURCE_KIND, it.kind.wire)
+                it.id?.let { id -> putString(EXTRA_SOURCE_ID, id) }
+            }
             replayGain?.trackGain?.let { putFloat(EXTRA_RG_TRACK_GAIN, it) }
             replayGain?.albumGain?.let { putFloat(EXTRA_RG_ALBUM_GAIN, it) }
             replayGain?.trackPeak?.let { putFloat(EXTRA_RG_TRACK_PEAK, it) }

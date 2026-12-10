@@ -17,6 +17,7 @@ import dev.gruebling.navi.core.model.Album
 import dev.gruebling.navi.core.model.DownloadStatus
 import dev.gruebling.navi.core.model.DownloadTarget
 import dev.gruebling.navi.core.model.Artist
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.model.Playlist
 import dev.gruebling.navi.core.model.Song
 import dev.gruebling.navi.core.playback.PlaybackController
@@ -181,7 +182,12 @@ class LibraryViewModel @Inject constructor(
     fun playFavorites(startIndex: Int = 0, shuffle: Boolean = false) {
         viewModelScope.launch {
             val songs = favoritesRepository.observeFavorites().first().songs
-            if (songs.isNotEmpty()) playback.playSongs(songs, startIndex = startIndex, shuffle = shuffle)
+            if (songs.isNotEmpty()) playback.playSongs(
+                songs,
+                startIndex = startIndex,
+                shuffle = shuffle,
+                source = PlaySource(PlaySource.Kind.Favorites),
+            )
         }
     }
 

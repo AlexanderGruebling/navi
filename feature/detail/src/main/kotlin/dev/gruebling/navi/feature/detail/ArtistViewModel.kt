@@ -16,6 +16,7 @@ import dev.gruebling.navi.core.model.Artist
 import dev.gruebling.navi.core.model.ArtistId
 import dev.gruebling.navi.core.model.ArtistJourney
 import dev.gruebling.navi.core.model.EnqueuePosition
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.playback.InstantMix
 import dev.gruebling.navi.core.playback.PlaybackController
 import kotlinx.collections.immutable.ImmutableList
@@ -166,7 +167,9 @@ class ArtistViewModel @AssistedInject constructor(
     fun playTopSong(index: Int) {
         viewModelScope.launch {
             val songs = info.first().topSongs
-            if (index in songs.indices) playback.playSongs(songs, startIndex = index)
+            if (index in songs.indices) {
+                playback.playSongs(songs, startIndex = index, source = PlaySource(PlaySource.Kind.TopSongs, id.value))
+            }
         }
     }
 
@@ -181,7 +184,7 @@ class ArtistViewModel @AssistedInject constructor(
                 stats.songs(ids).onSuccess { songs ->
                     if (songs.isNotEmpty()) {
                         val start = index?.let { i -> songs.indexOfFirst { it.id == ids[i] } }?.coerceAtLeast(0) ?: 0
-                        playback.playSongs(songs, startIndex = start)
+                        playback.playSongs(songs, startIndex = start, source = PlaySource(PlaySource.Kind.Artist, id.value))
                     }
                 }
             } finally {
@@ -211,7 +214,7 @@ class ArtistViewModel @AssistedInject constructor(
                         }
                     }
                 }.awaitAll().flatten()
-                if (songs.isNotEmpty()) playback.playSongs(songs, shuffle = true)
+                if (songs.isNotEmpty()) playback.playSongs(songs, shuffle = true, source = PlaySource(PlaySource.Kind.Artist, id.value))
             } finally {
                 preparing.value = false
             }

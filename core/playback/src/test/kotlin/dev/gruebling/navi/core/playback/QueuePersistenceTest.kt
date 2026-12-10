@@ -6,6 +6,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.test.utils.TestExoPlayerBuilder
 import androidx.test.core.app.ApplicationProvider
 import dev.gruebling.navi.core.database.dao.PlaybackDao
+import dev.gruebling.navi.core.database.entity.PendingPlayEventEntity
 import dev.gruebling.navi.core.database.entity.PendingScrobbleEntity
 import dev.gruebling.navi.core.database.entity.QueueItemEntity
 import dev.gruebling.navi.core.database.entity.QueueStateEntity
@@ -55,6 +56,11 @@ class QueuePersistenceTest {
         override suspend fun insertScrobble(scrobble: PendingScrobbleEntity) = Unit
         override suspend fun pendingScrobbles(limit: Int): List<PendingScrobbleEntity> = emptyList()
         override suspend fun deleteScrobble(id: Long) = Unit
+        override suspend fun insertPlayEvent(event: PendingPlayEventEntity) = Unit
+        override suspend fun pendingPlayEvents(user: String, limit: Int): List<PendingPlayEventEntity> = emptyList()
+        override suspend fun pendingPlayEventCount(user: String): Int = 0
+        override suspend fun deletePlayEvents(ids: List<Long>) = Unit
+        override suspend fun trimPlayEvents(keep: Int) = Unit
     }
 
     @Test

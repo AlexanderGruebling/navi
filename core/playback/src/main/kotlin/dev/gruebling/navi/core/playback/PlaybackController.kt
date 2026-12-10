@@ -11,6 +11,7 @@ import androidx.media3.session.SessionToken
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gruebling.navi.core.data.di.ApplicationScope
 import dev.gruebling.navi.core.model.EnqueuePosition
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.model.ReplayGain
 import dev.gruebling.navi.core.model.Song
 import dev.gruebling.navi.core.playback.model.PlayerState
@@ -82,9 +83,18 @@ class PlaybackController @Inject constructor(
     fun levelling(): Pair<Float, ReplayGain?> =
         (controller?.volume ?: 1f) to controller?.currentMediaItem?.let(MediaItems::replayGain)
 
-    /** [fromMix]: the songs are an instant mix, so the queue keeps growing at the end (see MixExtender). */
-    fun playSongs(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false, fromMix: Boolean = false) = command {
-        setMediaItems(songs.map { MediaItems.fromSong(it, fromMix) }, if (shuffle) C.INDEX_UNSET else startIndex, 0)
+    /**
+     * [fromMix]: the songs are an instant mix, so the queue keeps growing at the end (see MixExtender).
+     * [source]: the screen the queue was started from, kept on every item for the player events.
+     */
+    fun playSongs(
+        songs: List<Song>,
+        startIndex: Int = 0,
+        shuffle: Boolean = false,
+        fromMix: Boolean = false,
+        source: PlaySource? = null,
+    ) = command {
+        setMediaItems(songs.map { MediaItems.fromSong(it, fromMix, source) }, if (shuffle) C.INDEX_UNSET else startIndex, 0)
         shuffleModeEnabled = shuffle
         if (shuffle) seekToDefaultPosition(currentTimeline.getFirstWindowIndex(true).coerceAtLeast(0))
         prepare()
@@ -139,12 +149,12 @@ class PlaybackController @Inject constructor(
     /** Inserts right after the current track. */
     fun playNext(songs: List<Song>) = command {
         val at = if (mediaItemCount == 0) 0 else nextMediaItemIndexOrEnd()
-        addMediaItems(at, songs.map(MediaItems::fromSong))
+        addMediaItems(at, songs.map { MediaItems.fromSong(it, source = PlaySource.Queue) })
         if (playbackState == Player.STATE_IDLE) prepare()
     }
 
     fun addToQueue(songs: List<Song>) = command {
-        addMediaItems(songs.map(MediaItems::fromSong))
+        addMediaItems(songs.map { MediaItems.fromSong(it, source = PlaySource.Queue) })
         if (playbackState == Player.STATE_IDLE) prepare()
     }
 

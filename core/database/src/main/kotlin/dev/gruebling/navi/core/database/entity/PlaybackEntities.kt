@@ -21,6 +21,9 @@ data class QueueItemEntity(
     val rgAlbumGain: Float? = null,
     val rgTrackPeak: Float? = null,
     val rgAlbumPeak: Float? = null,
+    /** PlaySource kind / id (player events): where the song was played from. */
+    val sourceKind: String? = null,
+    val sourceId: String? = null,
 )
 
 /** Single row (id = 0) with the player state that belongs to the queue. */
@@ -39,4 +42,16 @@ data class PendingScrobbleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val songId: String,
     val playedAt: Long,
+)
+
+/**
+ * Player events (one per song that played: how long, how it ended, where from) waiting to be sent to the stats
+ * server (homelab listen-events). [json] is the event as sent; [user] is the account it belongs to, so events are
+ * never sent with another account's key.
+ */
+@Entity(tableName = "pending_play_events")
+data class PendingPlayEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val user: String,
+    val json: String,
 )

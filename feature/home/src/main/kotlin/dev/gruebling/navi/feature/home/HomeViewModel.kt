@@ -17,6 +17,7 @@ import dev.gruebling.navi.core.model.ListeningStats
 import dev.gruebling.navi.core.model.Milestone
 import dev.gruebling.navi.core.model.Rediscover
 import dev.gruebling.navi.core.model.NewRelease
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.model.Playlist
 import dev.gruebling.navi.core.model.PlaylistGroup
 import dev.gruebling.navi.core.model.PlaylistId
@@ -219,7 +220,7 @@ class HomeViewModel @Inject constructor(
                 playlists.refreshPlaylist(id)
                 songs = playlists.observePlaylist(id).first()?.songs.orEmpty()
             }
-            if (songs.isNotEmpty()) playback.playSongs(songs)
+            if (songs.isNotEmpty()) playback.playSongs(songs, source = PlaySource(PlaySource.Kind.Playlist, id.value))
         }
     }
 
@@ -229,7 +230,7 @@ class HomeViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             val songs = listening.songs(ids).getOrNull().orEmpty()
-            if (songs.isNotEmpty()) playback.playSongs(songs)
+            if (songs.isNotEmpty()) playback.playSongs(songs, source = PlaySource(PlaySource.Kind.Home, "moment"))
         }
     }
 
@@ -244,7 +245,7 @@ class HomeViewModel @Inject constructor(
         if (id != null) return playPlaylist(id)
         viewModelScope.launch {
             val songs = listening.songs(card.rediscover.songs.map { it.song.id }).getOrNull().orEmpty()
-            if (songs.isNotEmpty()) playback.playSongs(songs)
+            if (songs.isNotEmpty()) playback.playSongs(songs, source = PlaySource(PlaySource.Kind.Home, "rediscover"))
         }
     }
 
@@ -254,7 +255,7 @@ class HomeViewModel @Inject constructor(
             is AroundTarget.OfPlaylist -> playPlaylist(target.id)
             is AroundTarget.OfArtist -> viewModelScope.launch {
                 val songs = listening.songs(target.songs).getOrNull().orEmpty()
-                if (songs.isNotEmpty()) playback.playSongs(songs)
+                if (songs.isNotEmpty()) playback.playSongs(songs, source = PlaySource(PlaySource.Kind.Home, "around_now"))
             }
         }
     }

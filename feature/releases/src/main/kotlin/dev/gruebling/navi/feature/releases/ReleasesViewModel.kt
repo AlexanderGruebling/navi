@@ -8,6 +8,7 @@ import dev.gruebling.navi.core.data.repository.AlbumRepository
 import dev.gruebling.navi.core.data.repository.NewReleaseRepository
 import dev.gruebling.navi.core.model.AlbumId
 import dev.gruebling.navi.core.model.NewRelease
+import dev.gruebling.navi.core.model.PlaySource
 import dev.gruebling.navi.core.model.ReleaseType
 import dev.gruebling.navi.core.playback.PlaybackController
 import java.time.LocalDate
@@ -129,5 +130,5 @@ internal suspend fun playAlbum(albums: AlbumRepository, playback: PlaybackContro
         albums.refreshAlbum(id)
         songs = albums.observeAlbum(id).first()?.songs.orEmpty()
     }
-    if (songs.isNotEmpty()) playback.playSongs(songs)
+    if (songs.isNotEmpty()) playback.playSongs(songs, source = PlaySource(PlaySource.Kind.Releases, id.value))
 }
