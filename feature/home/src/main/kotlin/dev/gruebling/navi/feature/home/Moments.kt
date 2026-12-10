@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,7 +77,8 @@ internal fun MomentCard(
             .background(NaviColors.Surface1)
             .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 16.dp)
             .testTag("home_moment"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        // The kicker row is 44dp tall for the dismiss button's touch target; that's enough space already.
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusDot()
@@ -100,7 +102,15 @@ internal fun MomentCard(
         Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text.big, style = NaviType.dotTitle.copy(fontSize = 52.sp, lineHeight = 50.sp))
+                    Text(
+                        text.big,
+                        // Trimmed, so the dot-matrix digits sit right under the label row instead of below its line gap.
+                        style = NaviType.dotTitle.copy(
+                            fontSize = 52.sp,
+                            lineHeight = 52.sp,
+                            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                        ),
+                    )
                     MonoLabel(text.unit)
                 }
                 Text(
@@ -151,7 +161,9 @@ private fun WeekStrip(moment: Milestone, locale: Locale) {
     val markWeek = start?.let {
         java.time.temporal.ChronoUnit.WEEKS.between(it, moment.at.toLocalDate().with(java.time.DayOfWeek.MONDAY)).toInt()
     } ?: moment.weeks.lastIndex
-    val from = start?.format(DateTimeFormatter.ofPattern("d MMM", locale)).orEmpty()
+    // The first play's own date ("4 Jul"), not the Monday of its week.
+    val from = (moment.firstDate?.takeIf { it.with(java.time.DayOfWeek.MONDAY) == start } ?: start)
+        ?.format(DateTimeFormatter.ofPattern("d MMM", locale)).orEmpty()
     val description = stringResource(R.string.moment_cd_strip, from)
     Column(
         Modifier.clearAndSetSemantics { contentDescription = description },
