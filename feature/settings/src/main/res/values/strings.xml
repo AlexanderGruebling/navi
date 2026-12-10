@@ -57,6 +57,7 @@
     <string name="settings_getit">Music requests</string>
     <string name="settings_getit_hint">https://get.example.com</string>
     <string name="settings_getit_empty">Leave empty to turn music requests off.</string>
+    <string name="settings_getit_http_warning">Unencrypted connection: your API key is sent in plain text.</string>
     <string name="settings_stats">Listening stats</string>
     <string name="settings_stats_hint">https://wrapped.example.com</string>
     <string name="settings_stats_empty">Leave empty to hide the You tab\'s stats.</string>

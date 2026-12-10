@@ -191,8 +191,11 @@ internal fun ReleaseFeedDialog(
     title: Int = R.string.settings_release_feed,
     hint: Int = R.string.settings_release_feed_hint,
     emptyNote: Int = R.string.settings_release_feed_empty,
+    /** Shown instead of [emptyNote] for an http:// address, when the service gets the user's API key. */
+    httpWarning: Int? = null,
 ) {
     var text by rememberSaveable { mutableStateOf(current) }
+    val warnHttp = httpWarning != null && text.trim().startsWith("http://", ignoreCase = true)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
@@ -202,7 +205,8 @@ internal fun ReleaseFeedDialog(
                 onValueChange = { text = it },
                 singleLine = true,
                 placeholder = { Text(stringResource(hint)) },
-                supportingText = { Text(stringResource(emptyNote)) },
+                supportingText = { Text(stringResource(if (warnHttp) httpWarning!! else emptyNote)) },
+                isError = warnHttp,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth(),
             )

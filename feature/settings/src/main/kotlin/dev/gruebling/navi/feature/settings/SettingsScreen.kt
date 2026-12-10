@@ -194,6 +194,7 @@ private fun SettingsContent(state: SettingsUiState, versionName: String, onBack:
             title = R.string.settings_getit,
             hint = R.string.settings_getit_hint,
             emptyNote = R.string.settings_getit_empty,
+            httpWarning = R.string.settings_getit_http_warning,
         )
     }
 
