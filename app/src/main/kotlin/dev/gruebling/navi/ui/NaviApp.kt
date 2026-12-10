@@ -145,6 +145,7 @@ fun NaviApp(appState: NaviAppState = rememberNaviAppState()) {
                         onOpenNewReleases = { appState.navigate(NewReleasesRoute) },
                         onOpenRelease = { appState.navigate(NewReleaseRoute(it)) },
                         onOpenArtist = { appState.navigate(ArtistRoute(it)) },
+                        onOpenStats = { appState.selectTab(TopLevelDestination.You) },
                     )
                 }
                 entry<NewReleasesRoute> {

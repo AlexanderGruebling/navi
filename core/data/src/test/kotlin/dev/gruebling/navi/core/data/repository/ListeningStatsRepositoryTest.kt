@@ -13,6 +13,7 @@ import dev.gruebling.navi.core.model.ArtistId
 import dev.gruebling.navi.core.model.DayPart
 import dev.gruebling.navi.core.model.JourneyShape
 import dev.gruebling.navi.core.model.JourneySource
+import dev.gruebling.navi.core.model.MilestoneKind
 import dev.gruebling.navi.core.model.PlaylistId
 import dev.gruebling.navi.core.model.ServerCredentials
 import dev.gruebling.navi.core.model.SongId
@@ -61,7 +62,11 @@ class ListeningStatsRepositoryTest {
           "event":{"kind":"getit","album":"bis einer weint","album_id":"al2","date":"2026-12-08"},
           "week_start":"2026-06-29","weeks":[9,0,6,35,39],"shape":"recent_binge","last":"2026-12-08",
           "rank_month":1,"rank_year":1,"songs_heard":53,"songs_total":58,"loved":7,
-          "top_songs":[{"id":"s1","title":"Du Erinnerst Mich An Mich","album":"x","album_id":"al3","plays":8}],"future":1},
+          "top_songs":[{"id":"s1","title":"Du Erinnerst Mich An Mich","album":"x","album_id":"al3","plays":8}],"future":1,
+          "milestones":[{"id":"artist_plays-BIBIZA-100-2026-12-08","kind":"artist_plays","value":100,"at":"2026-12-08T18:53",
+                         "song":{"id":"s7","title":"nirgendwo dazwischen"},"days":157},
+                        {"id":"x","kind":"newer_kind","value":1,"at":"2026-12-01T10:00"},
+                        {"id":"comeback-BIBIZA-95-2026-10-27","kind":"comeback","value":95,"at":"2026-10-27T21:31"}]},
         "ar2":{"name":"BEN plg","plays":4,"first":{"date":"2026-11-24","song_id":"s5","source":"weekly_discovery",
           "week":"2026-11-24"},"week_start":"2026-11-23","weeks":[3,1,0],"shape":null,"last":"2026-11-30","rank_month":null},
         "broken":{"name":"x","plays":1,"first":{"date":"not a date","song_id":"s"},"week_start":"","last":""}
@@ -242,6 +247,9 @@ class ListeningStatsRepositoryTest {
         assertEquals("bis einer weint", bibiza.event!!.album)
         assertEquals(JourneyShape.RecentBinge, bibiza.shape)
         assertEquals(listOf(9, 0, 6, 35, 39), bibiza.weeks)
+        // Unknown kinds are skipped; the strip marks the weeks of the other two (week_start 2026-06-29).
+        assertEquals(listOf(MilestoneKind.ArtistPlays, MilestoneKind.Comeback), bibiza.milestones.map { it.kind })
+        assertEquals(setOf(17), bibiza.copy(weeks = List(24) { 0 }).milestoneWeeks - setOf(23))
         assertTrue(bibiza.hasStory)
         val ben = repo.journey(ArtistId("ar2")).getOrThrow()!!
         assertEquals(JourneySource.WeeklyDiscovery, ben.start.source)
@@ -275,5 +283,36 @@ class ListeningStatsRepositoryTest {
         user = "sopherle"
         // sheet's journeys must not show up for the next account.
         assertNull(repo.journey(ArtistId("ar1")).getOrNull())
+    }
+
+    @Test
+    fun rediscoverAndMomentsAreMappedAndDismissalsFollowTheAccount() = runTest {
+        store.setSiteUrl(statsBase)
+        server.on("sheet.json", """{"user":"sheet","periods":[],
+          "rediscover":{"playlist":"Rediscover","quiet_days":30,"artists":2,
+            "songs":[{"id":"s1","title":"Geyser","artist":"Mitski","album":"Be the Cowboy","plays":4,"last":"2026-10-29",
+                      "quiet_days":40,"era":"2026-05"}],
+            "eras":[{"month":"2026-05","artists":[{"id":"arm","name":"Mitski"},{"id":null,"name":"Someone"}],"songs":1,
+                     "quiet_min":40,"quiet_max":40}]},
+          "moments":[{"id":"m1","kind":"artist_plays","value":100,"at":"2026-12-08T18:53","artist":{"id":"arb","name":"BIBIZA"},
+                      "first":{"date":"2026-07-04","title":"Guten Morgen","song_id":"s9"},"days":157,
+                      "week_start":"2026-06-29","weeks":[9,0,6],"weeks_offset":2,"song_ids":["s7","s1"]},
+                     {"id":"m2","kind":"total","value":1000,"at":"2026-12-02T13:17","song":{"id":"s3","title":"Landwehrkanal"}},
+                     {"id":"m3","kind":"comeback","value":110,"at":"broken"}]}""")
+        val stats = repo.refresh().getOrThrow()
+        val r = stats.rediscover!!
+        assertEquals(java.time.YearMonth.of(2026, 5), r.songs.single().era)
+        assertEquals(listOf(ArtistId("arm"), null), r.eras.single().artists.map { it.id })
+        assertFalse(r.worthShowing)
+        assertEquals(listOf("m1", "m2"), stats.moments.map { it.id })
+        val m1 = stats.moments.first()
+        assertEquals(LocalDate.of(2026, 7, 13), m1.weekStart)
+        assertEquals("Guten Morgen", m1.firstTitle)
+        assertEquals(listOf(SongId("s7"), SongId("s1")), m1.songIds)
+
+        repo.dismissMoment("m1")
+        assertEquals(setOf("m1"), repo.dismissedMoments.first())
+        user = "sopherle"
+        assertEquals(emptySet<String>(), repo.dismissedMoments.first())
     }
 }

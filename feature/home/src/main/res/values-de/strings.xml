@@ -53,4 +53,59 @@
     <string name="around_sub_artist_album">Künstler · %1$s</string>
     <string name="around_meta_days">%1$d %2$se</string>
     <string name="around_meta_last_week">Letzte Woche</string>
+    <string name="moment_kind_milestone">Meilenstein</string>
+    <string name="moment_kind_comeback">Comeback</string>
+    <string name="moment_kind_streak">Serie</string>
+    <string name="moment_kind_fast_start">Blitzstart</string>
+    <string name="moment_kind_anniversary">Jahrestag</string>
+    <string name="moment_when_today">Heute, %1$s</string>
+    <string name="moment_when_yesterday">Gestern</string>
+    <string name="moment_kicker">%1$s · %2$s</string>
+    <string name="moment_unit_plays">Mal gehört</string>
+    <string name="moment_unit_hours">Stunden</string>
+    <string name="moment_unit_days_away">Tage weg</string>
+    <string name="moment_unit_weeks">Wochen</string>
+    <string name="moment_unit_year">Jahr</string>
+    <string name="moment_unit_months">Monate</string>
+    <string name="moment_title_total">Dein %1$s Song</string>
+    <string name="moment_title_hours">%1$d Stunden Musik</string>
+    <string name="moment_title_artist_plays">Zum %1$s Mal %2$s</string>
+    <string name="moment_title_comeback">%1$s ist zurück</string>
+    <plurals name="moment_title_comebacks">
+        <item quantity="one">%d Künstler ist zurück</item>
+        <item quantity="other">%d Künstler sind zurück</item>
+    </plurals>
+    <string name="moment_title_streak">%1$s, %2$d Wochen vorn</string>
+    <string name="moment_title_fast_start">20× %1$s, im Eiltempo</string>
+    <string name="moment_title_year">Ein Jahr %1$s</string>
+    <string name="moment_title_half_year">Ein halbes Jahr %1$s</string>
+    <string name="moment_line_total">Nummer %2$s war %1$s von %3$s.</string>
+    <string name="moment_line_hours">Geknackt mit %1$s von %2$s.</string>
+    <string name="moment_line_artist_plays">Es war %1$s, %2$d Tage nachdem %3$s alles ins Rollen brachte.</string>
+    <string name="moment_line_artist_plays_short">Es war %1$s.</string>
+    <string name="moment_line_comeback">Du bist zurück mit %1$s.</string>
+    <string name="moment_line_comeback_first">Du bist zurück mit %1$s, dem Song, mit dem es im %2$s anfing.</string>
+    <string name="moment_line_comebacks">%1$s, alle am selben Tag.</string>
+    <string name="moment_line_streak">%1$s in Folge dein meistgehörter Künstler.</string>
+    <plurals name="moment_weeks">
+        <item quantity="one">%d Woche</item>
+        <item quantity="other">%d Wochen</item>
+    </plurals>
+    <string name="moment_line_fast_start">%1$s innerhalb von %2$d Tagen nach dem ersten Mal.</string>
+    <string name="moment_line_fast_start_same_day">%1$s gleich am ersten Tag.</string>
+    <string name="moment_line_anniversary">Angefangen hat es mit %1$s am %2$s.</string>
+    <string name="moment_strip_now">Jetzt</string>
+    <string name="moment_open_journey">Deine Reise</string>
+    <string name="moment_open_stats">Deine Statistik</string>
+    <string name="moment_cd_dismiss">Diesen Moment ausblenden</string>
+    <string name="moment_cd_strip">Wiedergaben pro Woche seit %1$s</string>
+
+    <string name="rediscover_title">Von früher</string>
+    <string name="rediscover_label">Jede Nacht neu</string>
+    <string name="rediscover_kind">Playlist</string>
+    <plurals name="rediscover_songs">
+        <item quantity="one">%d Song, den du früher oft gehört hast</item>
+        <item quantity="other">%d Songs, die du früher oft gehört hast</item>
+    </plurals>
+    <string name="rediscover_cd_play">%1$s abspielen</string>
 </resources>

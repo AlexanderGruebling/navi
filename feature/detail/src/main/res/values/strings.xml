@@ -88,4 +88,25 @@
         <item quantity="one">%1$d play · story at %2$d</item>
         <item quantity="other">%1$d plays · story at %2$d</item>
     </plurals>
+    <!-- Artist page: milestones with this artist. -->
+    <string name="milestones_title">Milestones</string>
+    <string name="milestones_newest_first">Newest first</string>
+    <string name="milestone_plays">%1$s plays</string>
+    <plurals name="milestone_back_after">
+        <item quantity="one">Back after %d day</item>
+        <item quantity="other">Back after %d days</item>
+    </plurals>
+    <plurals name="milestone_streak">
+        <item quantity="one">Top artist %d week</item>
+        <item quantity="other">Top artist %d weeks running</item>
+    </plurals>
+    <plurals name="milestone_fast">
+        <item quantity="one">20 plays in %d day</item>
+        <item quantity="other">20 plays in %d days</item>
+    </plurals>
+    <string name="milestone_fast_same_day">20 plays on day one</string>
+    <string name="milestone_year">One year since the first play</string>
+    <string name="milestone_half_year">Half a year since the first play</string>
+    <string name="milestone_with">with %1$s</string>
+    <string name="milestone_started_with">It started with %1$s</string>
 </resources>

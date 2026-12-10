@@ -56,4 +56,61 @@
     <!-- "2 Tuesdays": count + weekday plural. -->
     <string name="around_meta_days">%1$d %2$ss</string>
     <string name="around_meta_last_week">Last week</string>
+    <!-- Milestone card on Home. %1$s in the sentences is the highlighted part. Ordinals come from code ("100th" / "100."). -->
+    <string name="moment_kind_milestone">Milestone</string>
+    <string name="moment_kind_comeback">Comeback</string>
+    <string name="moment_kind_streak">Streak</string>
+    <string name="moment_kind_fast_start">Fast start</string>
+    <string name="moment_kind_anniversary">Anniversary</string>
+    <string name="moment_when_today">Today, %1$s</string>
+    <string name="moment_when_yesterday">Yesterday</string>
+    <string name="moment_kicker">%1$s · %2$s</string>
+    <string name="moment_unit_plays">Plays</string>
+    <string name="moment_unit_hours">Hours</string>
+    <string name="moment_unit_days_away">Days away</string>
+    <string name="moment_unit_weeks">Weeks</string>
+    <string name="moment_unit_year">Year</string>
+    <string name="moment_unit_months">Months</string>
+    <string name="moment_title_total">Your %1$s play</string>
+    <string name="moment_title_hours">%1$d hours of music</string>
+    <string name="moment_title_artist_plays">Your %1$s %2$s play</string>
+    <string name="moment_title_comeback">%1$s is back</string>
+    <plurals name="moment_title_comebacks">
+        <item quantity="one">%d artist is back</item>
+        <item quantity="other">%d artists are back</item>
+    </plurals>
+    <string name="moment_title_streak">%1$s, %2$d weeks on top</string>
+    <string name="moment_title_fast_start">20 %1$s plays, fast</string>
+    <string name="moment_title_year">A year of %1$s</string>
+    <string name="moment_title_half_year">Half a year of %1$s</string>
+    <string name="moment_line_total">Number %2$s was %1$s by %3$s.</string>
+    <string name="moment_line_hours">You passed it with %1$s by %2$s.</string>
+    <string name="moment_line_artist_plays">It was %1$s, %2$d days after %3$s started it all.</string>
+    <string name="moment_line_artist_plays_short">It was %1$s.</string>
+    <string name="moment_line_comeback">You came back with %1$s.</string>
+    <string name="moment_line_comeback_first">You came back with %1$s, the song that started it in %2$s.</string>
+    <string name="moment_line_comebacks">%1$s, all on the same day.</string>
+    <string name="moment_line_streak">Your most played artist %1$s in a row.</string>
+    <plurals name="moment_weeks">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <string name="moment_line_fast_start">%1$s plays within %2$d days of the first.</string>
+    <string name="moment_line_fast_start_same_day">%1$s plays on the very first day.</string>
+    <string name="moment_line_anniversary">It started with %1$s on %2$s.</string>
+    <string name="moment_strip_now">Now</string>
+    <string name="moment_open_journey">Your journey</string>
+    <string name="moment_open_stats">Your stats</string>
+    <string name="moment_cd_dismiss">Dismiss this moment</string>
+    <string name="moment_cd_strip">Plays per week since %1$s</string>
+
+    <!-- "From your past": the automatic Rediscover playlist. -->
+    <string name="rediscover_title">From your past</string>
+    <string name="rediscover_label">Rebuilt nightly</string>
+    <string name="rediscover_kind">Playlist</string>
+    <plurals name="rediscover_songs">
+        <item quantity="one">%d song you used to play</item>
+        <item quantity="other">%d songs you used to play</item>
+    </plurals>
+    <string name="rediscover_cd_play">Play %1$s</string>
 </resources>

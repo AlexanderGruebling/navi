@@ -25,7 +25,15 @@ data class ArtistJourney(
     val songsInLibrary: Int,
     val loved: Int,
     val topSongs: List<JourneySong>,
+    /** Newest first. */
+    val milestones: List<Milestone> = emptyList(),
 ) {
+    /** Indices into [weeks] that have a milestone, for the red dots. */
+    val milestoneWeeks: Set<Int> get() = milestones.mapNotNull { m ->
+        val monday = m.at.toLocalDate().with(java.time.DayOfWeek.MONDAY)
+        java.time.temporal.ChronoUnit.WEEKS.between(weekStart, monday).toInt().takeIf { it in weeks.indices }
+    }.toSet()
+
     /** Below this, the page shows a compact card and keeps the Last.fm top songs. */
     val hasStory: Boolean get() = plays >= STORY_AT
 

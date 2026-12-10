@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gruebling.navi.core.model.AlbumListType
 import dev.gruebling.navi.core.model.AroundItem
 import dev.gruebling.navi.core.model.AroundTarget
+import dev.gruebling.navi.core.model.Milestone
 import dev.gruebling.navi.core.model.NewRelease
 import dev.gruebling.navi.core.model.Playlist
 import dev.gruebling.navi.core.model.PlaylistGroup
@@ -78,6 +79,7 @@ fun HomeScreen(
     onOpenNewReleases: () -> Unit,
     onOpenRelease: (String) -> Unit,
     onOpenArtist: (String) -> Unit = {},
+    onOpenStats: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -92,6 +94,13 @@ fun HomeScreen(
         onOpenSettings = onOpenSettings,
         onOpenNewReleases = onOpenNewReleases,
         onPlayAround = viewModel::playAround,
+        onOpenMoment = { moment ->
+            val artist = moment.artist?.id
+            if (artist != null) onOpenArtist(artist.value) else onOpenStats()
+        },
+        onPlayMoment = viewModel::playMoment,
+        onDismissMoment = viewModel::dismissMoment,
+        onPlayRediscover = viewModel::playRediscover,
         onOpenAround = { item ->
             when (val target = item.target) {
                 is AroundTarget.OfPlaylist -> onOpenPlaylist(target.id.value)
@@ -118,6 +127,10 @@ internal fun HomeContent(
     onPlayAround: (AroundItem) -> Unit = {},
     onOpenAround: (AroundItem) -> Unit = {},
     onOpenRelease: (NewRelease) -> Unit = {},
+    onOpenMoment: (Milestone) -> Unit = {},
+    onPlayMoment: (Milestone) -> Unit = {},
+    onDismissMoment: (Milestone) -> Unit = {},
+    onPlayRediscover: () -> Unit = {},
 ) {
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
@@ -141,9 +154,23 @@ internal fun HomeContent(
                     )
                 }
             }
+            state.moment?.let { moment ->
+                item(key = "moment", contentType = "moment") {
+                    MomentCard(moment, onOpen = onOpenMoment, onPlay = onPlayMoment, onDismiss = onDismissMoment)
+                }
+            }
             state.aroundNow?.let { card ->
                 item(key = "around-now", contentType = "aroundNow") {
                     AroundNowSection(card, onPlay = onPlayAround, onOpen = onOpenAround)
+                }
+            }
+            state.rediscover?.let { card ->
+                item(key = "rediscover", contentType = "rediscover") {
+                    RediscoverSection(
+                        card,
+                        onOpen = { card.playlistId?.let { onOpenPlaylist(it.value) } },
+                        onPlay = onPlayRediscover,
+                    )
                 }
             }
             if (state.isLoadingFirstTime) {

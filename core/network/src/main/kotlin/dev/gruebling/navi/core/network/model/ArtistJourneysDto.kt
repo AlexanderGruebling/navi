@@ -30,6 +30,8 @@ data class ArtistJourneyDto(
     @SerialName("songs_total") val songsTotal: Int = 0,
     val loved: Int = 0,
     @SerialName("top_songs") val topSongs: List<JourneySongDto> = emptyList(),
+    /** Every milestone with this artist, newest first (since 2026-12-08). */
+    val milestones: List<MilestoneDto> = emptyList(),
 )
 
 @Serializable
