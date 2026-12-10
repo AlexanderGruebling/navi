@@ -102,4 +102,24 @@ class QueuePersistenceTest {
 
         assertEquals(listOf("items:a,b", "state", "items:a,b,c"), dao.writes)
     }
+
+    @Test
+    fun `the shutdown save does not wait for the database and writes the whole queue`() = runTest {
+        val dao = FakeDao()
+        val persistence = QueuePersistence(dao, UnconfinedTestDispatcher(testScheduler))
+        persistence.attach(player, backgroundScope)
+        persistence.save()
+
+        // The queue is saved already; a slow transaction holds the database.
+        dao.blockReplace = CompletableDeferred()
+        persistence.saveOnShutdown(backgroundScope)
+        assertEquals(listOf("items:a,b"), dao.writes)
+
+        // The player is released right after; the write still uses what it read before.
+        player.clearMediaItems()
+        dao.blockReplace!!.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf("items:a,b", "items:a,b"), dao.writes)
+    }
 }

@@ -7,6 +7,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.session.MediaSession
 import dev.gruebling.navi.core.data.di.IoDispatcher
 import dev.gruebling.navi.core.database.dao.PlaybackDao
+import dev.gruebling.navi.core.database.entity.QueueItemEntity
 import dev.gruebling.navi.core.database.entity.QueueStateEntity
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -15,6 +16,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Saves the queue to Room (debounced, plus position every 15 s while playing) and restores it. */
@@ -75,19 +78,11 @@ class QueuePersistence @Inject constructor(
 
     /** Reads the player on the main thread, writes on IO. Only rewrites the item table when the queue changed. */
     suspend fun save() {
-        val count = player.mediaItemCount
-        val items = if (queueDirty) (0 until count).map { MediaItems.toQueue(it, player.getMediaItemAt(it)) } else null
+        val items = if (queueDirty) queueItems() else null
         queueDirty = false
-        val state = QueueStateEntity(
-            currentIndex = player.currentMediaItemIndex.coerceAtLeast(0),
-            positionMs = player.currentPosition.coerceAtLeast(0),
-            shuffle = player.shuffleModeEnabled,
-            repeatMode = player.repeatMode,
-        )
+        val state = queueState()
         try {
-            withContext(io) {
-                if (items != null) dao.replaceQueue(items, state) else dao.upsertQueueState(state)
-            }
+            write(items, state)
         } catch (e: Throwable) {
             // Cancelled (a newer save replaced this one) or failed: the items weren't written, so the next save must
             // write them, or the stored index would point into the old queue.
@@ -96,10 +91,39 @@ class QueuePersistence @Inject constructor(
         }
     }
 
+    /**
+     * Service shutdown: reads the player now (it is released right after) and writes on [scope], which outlives the
+     * service, so the main thread never waits for the database (a library sync can hold it for a while). Always
+     * writes the items: a debounced save that the shutdown cancels may have left them unwritten. Usually this only
+     * repeats what pausing already saved.
+     */
+    fun saveOnShutdown(scope: CoroutineScope) {
+        val items = queueItems()
+        val state = queueState()
+        queueDirty = false
+        scope.launch { write(items, state) }
+    }
+
+    private fun queueItems(): List<QueueItemEntity> =
+        (0 until player.mediaItemCount).map { MediaItems.toQueue(it, player.getMediaItemAt(it)) }
+
+    private fun queueState() = QueueStateEntity(
+        currentIndex = player.currentMediaItemIndex.coerceAtLeast(0),
+        positionMs = player.currentPosition.coerceAtLeast(0),
+        shuffle = player.shuffleModeEnabled,
+        repeatMode = player.repeatMode,
+    )
+
+    /** Writes in order across service instances: a restarted service reads only after the last one's shutdown save. */
+    private suspend fun write(items: List<QueueItemEntity>?, state: QueueStateEntity) = withContext(io) {
+        dbLock.withLock {
+            if (items != null) dao.replaceQueue(items, state) else dao.upsertQueueState(state)
+        }
+    }
+
     suspend fun load(): MediaSession.MediaItemsWithStartPosition? = withContext(io) {
-        val items = dao.queue()
+        val (items, state) = dbLock.withLock { dao.queue() to dao.queueState() }
         if (items.isEmpty()) return@withContext null
-        val state = dao.queueState()
         val index = (state?.currentIndex ?: 0).coerceIn(0, items.lastIndex)
         MediaSession.MediaItemsWithStartPosition(
             items.map(MediaItems::fromQueue),
@@ -112,7 +136,7 @@ class QueuePersistence @Inject constructor(
     suspend fun restoreInto(player: Player) {
         if (player.mediaItemCount > 0) return
         val saved = load() ?: return
-        val state = withContext(io) { dao.queueState() }
+        val state = withContext(io) { dbLock.withLock { dao.queueState() } }
         // Something (a widget, a controller) started playback while we were loading: that wins.
         if (player.mediaItemCount > 0) return
         player.setMediaItems(saved.mediaItems, saved.startIndex, saved.startPositionMs)
@@ -123,4 +147,8 @@ class QueuePersistence @Inject constructor(
         queueDirty = false
     }
 
+    private companion object {
+        /** One per process: every service instance (and the session callback's instance) shares it. */
+        val dbLock = Mutex()
+    }
 }

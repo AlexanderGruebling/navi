@@ -2,9 +2,11 @@ package dev.gruebling.navi.core.playback.di
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.Cache
@@ -30,7 +32,15 @@ import javax.inject.Singleton
 import okhttp3.OkHttpClient
 
 @Qualifier @Retention(AnnotationRetention.BINARY) annotation class AudioDataSource
-@Qualifier @Retention(AnnotationRetention.BINARY) annotation class ArtworkDataSource
+
+/**
+ * Artwork for the media session (notification, lock screen, Bluetooth). Bound by the app module, which loads
+ * navi://cover URIs through its image loader and disk cache; other URIs and embedded artwork go to [ArtworkFallback].
+ */
+@Qualifier @Retention(AnnotationRetention.BINARY) annotation class SessionArtwork
+
+/** Loads artwork straight from its (resolved) URI, without a disk cache. */
+@Qualifier @Retention(AnnotationRetention.BINARY) annotation class ArtworkFallback
 
 @OptIn(UnstableApi::class)
 @Module
@@ -71,11 +81,17 @@ object PlaybackModule {
             resolver,
         )
 
-    /** Notification / lock screen artwork; not cached on disk here (Coil's cache comes with the UI). */
+    /** Artwork URIs the session artwork loader doesn't handle itself; no disk cache (covers use Coil's). */
     @Provides
-    @ArtworkDataSource
-    fun artworkDataSourceFactory(client: OkHttpClient, resolver: StreamResolver): DataSource.Factory =
-        ResolvingDataSource.Factory(OkHttpDataSource.Factory(client), resolver)
+    @ArtworkFallback
+    fun artworkFallback(
+        @ApplicationContext context: Context,
+        client: OkHttpClient,
+        resolver: StreamResolver,
+    ): BitmapLoader =
+        DataSourceBitmapLoader.Builder(context)
+            .setDataSourceFactory(ResolvingDataSource.Factory(OkHttpDataSource.Factory(client), resolver))
+            .build()
 }
 
 @OptIn(UnstableApi::class)

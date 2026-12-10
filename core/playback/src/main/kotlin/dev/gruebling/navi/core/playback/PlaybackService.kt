@@ -5,23 +5,24 @@ import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.AndroidEntryPoint
+import dev.gruebling.navi.core.data.di.ApplicationScope
 import dev.gruebling.navi.core.data.session.ServerFeatures
-import dev.gruebling.navi.core.playback.di.ArtworkDataSource
 import dev.gruebling.navi.core.playback.di.AudioDataSource
+import dev.gruebling.navi.core.playback.di.SessionArtwork
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /**
  * Background playback: ExoPlayer inside a MediaLibrarySession. Media3 provides the notification, lock screen
@@ -31,7 +32,7 @@ import kotlinx.coroutines.runBlocking
 @AndroidEntryPoint
 class PlaybackService : MediaLibraryService() {
     @Inject @AudioDataSource lateinit var audioDataSource: DataSource.Factory
-    @Inject @ArtworkDataSource lateinit var artworkDataSource: DataSource.Factory
+    @Inject @SessionArtwork lateinit var artworkLoader: BitmapLoader
     @Inject lateinit var callback: LibraryCallback
     @Inject lateinit var queuePersistence: QueuePersistence
     @Inject lateinit var scrobbler: Scrobbler
@@ -41,6 +42,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var streamResolver: StreamResolver
     @Inject lateinit var serverFeatures: ServerFeatures
     @Inject lateinit var watchers: Set<@JvmSuppressWildcards PlayerWatcher>
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     private val scope = MainScope()
     private var session: MediaLibrarySession? = null
@@ -71,9 +73,7 @@ class PlaybackService : MediaLibraryService() {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
             ?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         session = MediaLibrarySession.Builder(this, player, callback)
-            .setBitmapLoader(
-                CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(artworkDataSource).build()),
-            )
+            .setBitmapLoader(CacheBitmapLoader(artworkLoader))
             .apply {
                 if (launchIntent != null) {
                     setSessionActivity(
@@ -91,8 +91,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         session?.let {
             watchers.forEach { w -> w.detach() }
-            // Last chance to keep the position; a few ms of blocking IO at shutdown.
-            runBlocking { queuePersistence.save() }
+            // Last chance to keep the position. Written on the app scope: the main thread doesn't wait for the database.
+            queuePersistence.saveOnShutdown(appScope)
             it.player.release()
             it.release()
         }

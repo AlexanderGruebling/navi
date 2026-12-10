@@ -45,4 +45,11 @@ object NaviUris {
     fun cover(coverArtId: String, sizePx: Int): Uri =
         Uri.Builder().scheme(SCHEME).authority(COVER).appendPath(coverArtId)
             .appendQueryParameter("size", sizePx.toString()).build()
+
+    /** Cover art id and size of a [cover] URI; null for any other URI. */
+    fun coverOf(uri: Uri): Pair<String, Int>? {
+        if (uri.scheme != SCHEME || uri.authority != COVER) return null
+        val id = uri.lastPathSegment ?: return null
+        return id to (uri.getQueryParameter("size")?.toIntOrNull() ?: MediaItems.ARTWORK_SIZE)
+    }
 }
